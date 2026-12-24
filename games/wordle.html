@@ -343,13 +343,19 @@ let guesses = [];     // state per row filled (for grading)
 let gameActive = true;
 let keyStates = {};   // letter -> 'correct' | 'present' | 'absent'
 
-// Stats (localStorage)
+// Stats (localStorage) — canonical key mg_wordle_stats; legacy wordle_stats migrated once
+const STATS_KEY = 'mg_wordle_stats';
 function loadStats() {
   try {
-    return JSON.parse(localStorage.getItem('wordle_stats') || '{}');
+    let raw = localStorage.getItem(STATS_KEY);
+    if (raw === null) {
+      const legacy = localStorage.getItem('wordle_stats');
+      if (legacy !== null) { raw = legacy; localStorage.setItem(STATS_KEY, legacy); }
+    }
+    return JSON.parse(raw || '{}');
   } catch (e) { return {}; }
 }
-function saveStats(st) { localStorage.setItem('wordle_stats', JSON.stringify(st)); }
+function saveStats(st) { localStorage.setItem(STATS_KEY, JSON.stringify(st)); }
 let stats = Object.assign({ played: 0, wins: 0, currentStreak: 0, maxStreak: 0, lastResult: null, dist: [0,0,0,0,0,0] }, loadStats());
 
 // ─── Daily word (date-seeded) ───────────────────────────────────────────────

@@ -10,7 +10,8 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 - **Floating-Group Drops** — any bubbles disconnected from the ceiling fall away for bonus points
 - **Progressive Waves** — score drives level-ups with an expanding color pool
 - **Color Queue** — see the current and upcoming bubble colors
-- **Persistent High Score** — saved to `localStorage`
+- **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a bomb (max 3 charges); firing it removes every bubble matching the current color for 10 pts each
+- **Persistent High Score** — saved to `localStorage` (`mg_bubble_shooter_high`; legacy `neon_bubble_high` is migrated on first load)
 - **Start & Game-Over Overlays** — with new-high-score badge
 
 ## Controls
@@ -20,6 +21,7 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 | Aim | Move **mouse** or drag **touch** |
 | Shoot | **Click** (or **Space** / **↑**) |
 | Move shooter | **← →** arrow keys |
+| Rainbow Bomb | Click the **⚡ Rainbow Bomb** button |
 
 ## Scoring
 
@@ -27,6 +29,7 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 |---|---|
 | Pop a cluster of 3+ | 10 × bubbles popped |
 | Dropped (floating) group | 5 × bubbles dropped |
+| Rainbow Bomb fire | 10 × bubbles removed |
 
 Your level advances every 80 points, and the highest score is saved as your best.
 
@@ -35,7 +38,7 @@ Your level advances every 80 points, and the highest score is saved as your best
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: `localStorage` (`neon_bubble_high`)
+- **Storage**: `localStorage` (`mg_bubble_shooter_high`; legacy `neon_bubble_high` read once and migrated)
 
 ## File
 
@@ -45,7 +48,7 @@ games/bubble-shooter.html
 
 ## Possible Enhancements
 
-- Power-ups (rainbow bubble, bomb, color erase)
+- Additional power-ups (bomb, color erase)
 - One-bounce wall indicator refinement
 - Combo/multiplier bonuses for back-to-back pops
 - Ambient particle effects and screen shake on large pops

@@ -13,6 +13,8 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 - **High Score** — Saved to `localStorage` across sessions
 - **Pause Support** — Press P or Esc to pause/resume
 - **Screen Wrapping** — Everything (ship, bullets, asteroids) wraps around edges
+- **Touch Controls** — on-screen rotate / thrust / fire buttons for mobile
+- **Sound Effects** — Web Audio synth SFX (inline `sfx()` helper)
 
 ## Controls
 
@@ -22,6 +24,7 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 | **↑** or **W** | Thrust (hold for continuous thrust) |
 | **Space** | Shoot (250ms cooldown) |
 | **P** or **Esc** | Pause / Resume |
+| Touch buttons | ◀ ▶ rotate · ▲ thrust · 🔫 fire |
 
 ## Gameplay
 
@@ -67,6 +70,5 @@ games/asteroids.html
 
 - Power-up pickups (shield, spread shot, hyperspace)
 - UFO enemies that shoot back
-- Mobile touch controls (virtual joystick + fire button)
 - Different asteroid sizes/colors per wave
-- Sound effects (Web Audio API)
+- Per-wave backgrounds / parallax starfields

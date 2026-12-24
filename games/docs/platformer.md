@@ -14,6 +14,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **Lives & Respawn** — lose a life on death, respawn at the level start
 - **Goal Flag** — touch it to clear the level
 - **Camera** — smooth-following camera with level bounds
+- **Touch Controls** — on-screen left / right / jump buttons for mobile
 
 ## Controls
 
@@ -23,6 +24,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 | **↑ / Space** or **W** | Jump (press mid-air to double jump) |
 | **R** | Restart the level |
 | **P** | Pause / resume |
+| Touch buttons | ◀ ▶ move · ⤒ jump |
 
 ## Gameplay Tips
 

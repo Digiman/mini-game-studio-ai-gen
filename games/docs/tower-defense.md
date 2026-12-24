@@ -11,9 +11,10 @@ A single-file HTML/JS tower defense game where you build defensive towers along 
   - 🎯 **Sniper** — long range, high single-hit damage
   - 💥 **Cannon** — splash damage in an area
 - **Upgrades** — each tower upgrades through 3 tiers (damage & range scale)
-- **Sell Towers** — recover partial value
+- **Sell Towers** — recover half of the base cost and upgrade investment
 - **Wave System** — 20 hand-crafted escalating waves
-- **Enemy Variety** — normal, fast, and tank enemies on later waves
+- **Boss Waves** — a slow, high-HP boss with a big gold reward appears on every 5th wave starting at wave 5
+- **Enemy Variety** — normal, fast (wave 6+), tank (wave 12+), and boss enemies
 - **Economy** — earn gold from kills and wave completion bonuses
 - **Lives** — lose lives when enemies reach the end
 
@@ -60,4 +61,5 @@ games/tower-defense.html
 - More tower types (poison, multi-shot, missile)
 - Buildable path (place your own route)
 - Speed controls (1× / 2× / 3×)
-- Boss waves and special rewards
+- Additional boss variants and special rewards
+- Endless mode / more waves
