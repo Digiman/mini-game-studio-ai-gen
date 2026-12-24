@@ -68,6 +68,8 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 - **High Score** — Saved to \`localStorage\` across sessions
 - **Pause Support** — Press P or Esc to pause/resume
 - **Screen Wrapping** — Everything (ship, bullets, asteroids) wraps around edges
+- **Touch Controls** — on-screen rotate / thrust / fire buttons for mobile
+- **Sound Effects** — Web Audio synth SFX (inline \`sfx()\` helper)
 
 ## Controls
 
@@ -77,6 +79,7 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 | **↑** or **W** | Thrust (hold for continuous thrust) |
 | **Space** | Shoot (250ms cooldown) |
 | **P** or **Esc** | Pause / Resume |
+| Touch buttons | ◀ ▶ rotate · ▲ thrust · 🔫 fire |
 
 ## Gameplay
 
@@ -122,9 +125,8 @@ games/asteroids.html
 
 - Power-up pickups (shield, spread shot, hyperspace)
 - UFO enemies that shoot back
-- Mobile touch controls (virtual joystick + fire button)
 - Different asteroid sizes/colors per wave
-- Sound effects (Web Audio API)`,
+- Per-wave backgrounds / parallax starfields`,
   'bubble-shooter': `# 🫧 Neon Bubble Shooter
 
 A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce trajectory guide, cluster popping, floating-group drops, and escalating waves.
@@ -137,7 +139,8 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 - **Floating-Group Drops** — any bubbles disconnected from the ceiling fall away for bonus points
 - **Progressive Waves** — score drives level-ups with an expanding color pool
 - **Color Queue** — see the current and upcoming bubble colors
-- **Persistent High Score** — saved to \`localStorage\`
+- **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a bomb (max 3 charges); firing it removes every bubble matching the current color for 10 pts each
+- **Persistent High Score** — saved to \`localStorage\` (\`mg_bubble_shooter_high\`; legacy \`neon_bubble_high\` is migrated on first load)
 - **Start & Game-Over Overlays** — with new-high-score badge
 
 ## Controls
@@ -147,6 +150,7 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 | Aim | Move **mouse** or drag **touch** |
 | Shoot | **Click** (or **Space** / **↑**) |
 | Move shooter | **← →** arrow keys |
+| Rainbow Bomb | Click the **⚡ Rainbow Bomb** button |
 
 ## Scoring
 
@@ -154,6 +158,7 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 |---|---|
 | Pop a cluster of 3+ | 10 × bubbles popped |
 | Dropped (floating) group | 5 × bubbles dropped |
+| Rainbow Bomb fire | 10 × bubbles removed |
 
 Your level advances every 80 points, and the highest score is saved as your best.
 
@@ -162,7 +167,7 @@ Your level advances every 80 points, and the highest score is saved as your best
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` (\`neon_bubble_high\`)
+- **Storage**: \`localStorage\` (\`mg_bubble_shooter_high\`; legacy \`neon_bubble_high\` read once and migrated)
 
 ## File
 
@@ -172,7 +177,7 @@ games/bubble-shooter.html
 
 ## Possible Enhancements
 
-- Power-ups (rainbow bubble, bomb, color erase)
+- Additional power-ups (bomb, color erase)
 - One-bounce wall indicator refinement
 - Combo/multiplier bonuses for back-to-back pops
 - Ambient particle effects and screen shake on large pops
@@ -225,6 +230,7 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 - **Win Detection** — Horizontal, vertical, and diagonal 4-in-a-row
 - **Draw Detection** — All 42 cells filled with no winner
 - **Animated Drops** — Discs fall into the grid
+- **AI Difficulty** — Easy / Medium / Hard selector (1 / 2 / 4-ply search)
 - **Keyboard Support** — Drop by column number
 
 ## Controls
@@ -238,12 +244,13 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 | Button | Action |
 |---|---|
 | **🤖 vs AI / 👥 2 Players** | Toggle mode |
+| **AI difficulty select** | Choose Easy / Medium / Hard (enables vs AI mode) |
 | **🔄 New Game** | Restart |
 
 ## AI Details
 
 - **Algorithm**: Minimax with alpha-beta pruning
-- **Depth**: 4-ply search
+- **Depth**: Easy = 1-ply, Medium = 2-ply, Hard = 4-ply (default)
 - **Evaluation**: Center column preference + 2/3-in-a-row scoring
 - **Response**: AI moves ~300ms after player
 
@@ -565,7 +572,7 @@ games/particle-sandbox.html
 
 ## Possible Enhancements
 
-- Particle presets (fire, smoke, water, sparkles)
+- Emitter presets (fire, smoke, water, sparkles)
 - Trails / fade-out effect
 - Attraction/repulsion points (click to add attractors)
 - Brush size control
@@ -720,6 +727,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **Lives & Respawn** — lose a life on death, respawn at the level start
 - **Goal Flag** — touch it to clear the level
 - **Camera** — smooth-following camera with level bounds
+- **Touch Controls** — on-screen left / right / jump buttons for mobile
 
 ## Controls
 
@@ -729,6 +737,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 | **↑ / Space** or **W** | Jump (press mid-air to double jump) |
 | **R** | Restart the level |
 | **P** | Pause / resume |
+| Touch buttons | ◀ ▶ move · ⤒ jump |
 
 ## Gameplay Tips
 
@@ -848,6 +857,7 @@ A single-file HTML/JS retro snake game with neon visuals, power-ups, progressive
 |---|---|
 | **↑ ↓ ← →** or **W A S D** | Steer the snake |
 | **Space** or **Esc** | Pause / Resume |
+| Touch d-pad | Steer the snake |
 
 ## Power-Ups
 
@@ -884,7 +894,6 @@ games/snake.html
 
 ## Possible Enhancements
 
-- Mobile touch controls (swipe gestures)
 - More power-up types (ghost, magnet, bomb)
 - Different visual themes
 - Multiplayer on same keyboard`,
@@ -973,7 +982,7 @@ games/space-invaders.html
 - Power-ups (double-shot, shields, spread fire)
 - Boss invader encounters every few waves
 - Sound effects via the Web Audio API
-- High-score table across sessions
+- Local top-5 high-score table
 `,
   'sudoku': `# 🧩 Neon Sudoku
 
@@ -1005,14 +1014,14 @@ A single-file HTML/JS Sudoku game with a built-in puzzle generator (solver + sym
 
 ## Scoring
 
-Your time is recorded on completion. The best (fastest) time is saved per difficulty under \`sudoku_best_<difficulty>\` and shown in the HUD.
+Your time is recorded on completion. The best (fastest) time is saved per difficulty under \`mg_sudoku_best_<difficulty>\` and shown in the HUD (legacy \`sudoku_best_<difficulty>\` keys are read once and migrated).
 
 ## Tech Stack
 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (9×9 table grid)
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` (\`sudoku_best_easy\` / \`sudoku_best_medium\` / \`sudoku_best_hard\` / \`sudoku_best_expert\`)
+- **Storage**: \`localStorage\` (\`mg_sudoku_best_easy\` / \`mg_sudoku_best_medium\` / \`mg_sudoku_best_hard\` / \`mg_sudoku_best_expert\`)
 
 ## File
 
@@ -1054,6 +1063,7 @@ A single-file HTML/JS implementation of the classic block-stacking arcade game w
 | **Space** | Hard drop (instant) |
 | **C** | Hold / swap piece |
 | **P** or **Esc** | Pause / resume |
+| Touch buttons | ◀ ▶ move · ⟳ rotate · ⤓ soft drop · ⤓⤓ hard drop · ⏯ pause |
 
 ## Scoring
 
@@ -1082,7 +1092,7 @@ games/tetris.html
 
 - 180° spin with SRS kicks
 - DAS/ARR input tuning options
-- Mobile touch controls (swipe + tap)
+- Swipe gestures on mobile (in addition to on-screen buttons)
 - Ghost/particle trails and screen-shake on line clear
 `,
   'tower-defense': `# ⚔ Neon Tower Defense
@@ -1098,9 +1108,10 @@ A single-file HTML/JS tower defense game where you build defensive towers along 
   - 🎯 **Sniper** — long range, high single-hit damage
   - 💥 **Cannon** — splash damage in an area
 - **Upgrades** — each tower upgrades through 3 tiers (damage & range scale)
-- **Sell Towers** — recover partial value
+- **Sell Towers** — recover half of the base cost and upgrade investment
 - **Wave System** — 20 hand-crafted escalating waves
-- **Enemy Variety** — normal, fast, and tank enemies on later waves
+- **Boss Waves** — a slow, high-HP boss with a big gold reward appears on every 5th wave starting at wave 5
+- **Enemy Variety** — normal, fast (wave 6+), tank (wave 12+), and boss enemies
 - **Economy** — earn gold from kills and wave completion bonuses
 - **Lives** — lose lives when enemies reach the end
 
@@ -1147,7 +1158,8 @@ games/tower-defense.html
 - More tower types (poison, multi-shot, missile)
 - Buildable path (place your own route)
 - Speed controls (1× / 2× / 3×)
-- Boss waves and special rewards
+- Additional boss variants and special rewards
+- Endless mode / more waves
 `,
   'wordle': `# 🟩 Neon Wordle
 
@@ -1160,8 +1172,8 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Daily & Random Modes** — a date-seeded daily word plus unlimited random games
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
-- **Embedded Word List** — ~700 common 5-letter words, zero dependencies
-- **Stats Tracking** — games played, win %, current & max streak saved to \`localStorage\`
+- **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
+- **Stats Tracking** — games played, win %, current & max streak saved to \`localStorage\` (\`mg_wordle_stats\`; legacy \`wordle_stats\` is migrated on first load)
 - **Guess Distribution** — bar chart of solved-in-N tries
 - **Staggered Tile Reveal** — letters flip in sequence with a pop animation
 
@@ -1186,7 +1198,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (grid + keyboard), no canvas required
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for stats object
+- **Storage**: \`localStorage\` (\`mg_wordle_stats\`; legacy \`wordle_stats\` read once and migrated)
 
 ## File
 

@@ -51,4 +51,4 @@ games/space-invaders.html
 - Power-ups (double-shot, shields, spread fire)
 - Boss invader encounters every few waves
 - Sound effects via the Web Audio API
-- High-score table across sessions
+- Local top-5 high-score table

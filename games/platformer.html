@@ -60,6 +60,28 @@
   .info-bar { font-size: 0.7rem; color: #444; margin-top: 8px; line-height: 1.8; }
   .info-bar kbd { background: #1a1a2e; padding: 2px 8px; border-radius: 4px; border: 1px solid #333; color: #888; font-family: inherit; }
 
+  .touch-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: 56px;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+  .touch-btn {
+    width: 56px; height: 56px;
+    background: rgba(30, 30, 48, 0.8);
+    border: 1px solid rgba(0, 255, 255, 0.35);
+    border-radius: 10px;
+    color: #00ffff;
+    font-size: 1.1rem;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .touch-btn:active { background: rgba(0, 255, 255, 0.25); }
+
   .overlay {
     position: absolute; inset: 6px; border-radius: 8px; display: flex; flex-direction: column;
     align-items: center; justify-content: center; background: rgba(10,10,18,0.9);
@@ -78,6 +100,14 @@
   @media (max-width: 560px) {
     .overlay h2 { font-size: 1.6rem; }
     .btn { padding: 6px 14px; font-size: 0.8rem; }
+  }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 </style>
 </head>
@@ -117,12 +147,12 @@
 
   <div class="hud">
     <div class="hud-left">
-      <div class="hud-coins"><div class="hud-label">Coins</div><div class="hud-value" id="coinsDisplay">0</div></div>
-      <div class="hud-life"><div class="hud-label">Lives</div><div class="hud-value" id="livesDisplay">3</div></div>
+      <div class="hud-coins"><div class="hud-label">Coins</div><div class="hud-value" id="coinsDisplay" aria-live="polite">0</div></div>
+      <div class="hud-life"><div class="hud-label">Lives</div><div class="hud-value" id="livesDisplay" aria-live="polite">3</div></div>
     </div>
     <div class="hud-right">
-      <div class="hud-level"><div class="hud-label">Level</div><div class="hud-value" id="levelDisplay">1/5</div></div>
-      <div class="hud-time"><div class="hud-label">Time</div><div class="hud-value" id="timeDisplay">0</div></div>
+      <div class="hud-level"><div class="hud-label">Level</div><div class="hud-value" id="levelDisplay" aria-live="polite">1/5</div></div>
+      <div class="hud-time"><div class="hud-label">Time</div><div class="hud-value" id="timeDisplay" aria-live="polite">0</div></div>
     </div>
   </div>
 
@@ -134,6 +164,12 @@
   <div class="info-bar">
     <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> move ·
     <kbd>↑</kbd> <kbd>Space</kbd> or <kbd>W</kbd> jump (×2 double jump) · <kbd>R</kbd> restart · <kbd>P</kbd> pause
+  </div>
+
+  <div class="touch-pad" aria-label="Touch controls">
+    <button id="touchLeft" class="touch-btn" aria-label="Move left">◀</button>
+    <button id="touchJump" class="touch-btn" aria-label="Jump">⤒</button>
+    <button id="touchRight" class="touch-btn" aria-label="Move right">▶</button>
   </div>
 </div>
 
@@ -701,8 +737,15 @@ function addTouch(id, check) {
   if (el) {
     el.addEventListener('touchstart', (e) => { e.preventDefault(); check(true); });
     el.addEventListener('touchend', (e) => { e.preventDefault(); check(false); });
+    el.addEventListener('touchcancel', (e) => { e.preventDefault(); check(false); });
   }
 }
+addTouch('touchLeft', (v) => { keys.left = v; });
+addTouch('touchRight', (v) => { keys.right = v; });
+addTouch('touchJump', (v) => {
+  if (v && !keys.jump) jumpQueued = true;
+  keys.jump = v;
+});
 
 // Buttons
 document.getElementById('startBtn').addEventListener('click', startGame);

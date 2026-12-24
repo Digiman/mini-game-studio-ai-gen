@@ -89,6 +89,14 @@
     .overlay h2 { font-size: 1.6rem; }
     .btn { padding: 6px 14px; font-size: 0.8rem; }
   }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -98,9 +106,9 @@
   <p class="subtitle">Merge · Combine · Reach 2048</p>
 
   <div class="hud">
-    <div class="hud-stat hud-score"><div class="hud-label">Score</div><div class="hud-value" id="scoreDisplay">0</div></div>
-    <div class="hud-stat hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay">0</div></div>
-    <div class="hud-stat hud-moves"><div class="hud-label">Moves</div><div class="hud-value" id="movesDisplay">0</div></div>
+    <div class="hud-stat hud-score"><div class="hud-label">Score</div><div class="hud-value" id="scoreDisplay" aria-live="polite">0</div></div>
+    <div class="hud-stat hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay" aria-live="polite">0</div></div>
+    <div class="hud-stat hud-moves"><div class="hud-label">Moves</div><div class="hud-value" id="movesDisplay" aria-live="polite">0</div></div>
   </div>
 
   <div class="game-wrapper">

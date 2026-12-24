@@ -25,6 +25,7 @@ A single-file HTML/JS implementation of the classic block-stacking arcade game w
 | **Space** | Hard drop (instant) |
 | **C** | Hold / swap piece |
 | **P** or **Esc** | Pause / resume |
+| Touch buttons | ◀ ▶ move · ⟳ rotate · ⤓ soft drop · ⤓⤓ hard drop · ⏯ pause |
 
 ## Scoring
 
@@ -53,5 +54,5 @@ games/tetris.html
 
 - 180° spin with SRS kicks
 - DAS/ARR input tuning options
-- Mobile touch controls (swipe + tap)
+- Swipe gestures on mobile (in addition to on-screen buttons)
 - Ghost/particle trails and screen-shake on line clear

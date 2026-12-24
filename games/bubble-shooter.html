@@ -95,6 +95,14 @@
     .overlay h2 { font-size: 1.5rem; }
     .btn { padding: 6px 14px; font-size: 0.8rem; }
   }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -104,9 +112,9 @@
   <p class="subtitle">Aim · Match 3+ · Pop &amp; Drop</p>
 
   <div class="hud">
-    <div class="score">Score <span class="v" id="scoreDisplay">0</span></div>
-    <div class="level">Level <span class="v" id="levelDisplay">1</span></div>
-    <div class="best">Best <span class="v" id="highDisplay">0</span></div>
+    <div class="score">Score <span class="v" id="scoreDisplay" aria-live="polite">0</span></div>
+    <div class="level">Level <span class="v" id="levelDisplay" aria-live="polite">1</span></div>
+    <div class="best">Best <span class="v" id="highDisplay" aria-live="polite">0</span></div>
   </div>
 
   <div class="game-wrap">
