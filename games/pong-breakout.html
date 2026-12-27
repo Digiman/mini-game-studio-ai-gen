@@ -184,6 +184,9 @@ function resetRound() {
     bricks = [];
   }
   gameOverOverlay.classList.remove('active');
+  keys.left = false; keys.right = false;
+  gamePaused = false;
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
   draw();
 }
 
@@ -191,8 +194,6 @@ function initGame() {
   resetRound();
   startOverlay.classList.remove('active');
   gameRunning = true;
-  gamePaused = false;
-  if (animId) cancelAnimationFrame(animId);
   loop();
 }
 
@@ -391,8 +392,8 @@ modeBtn.addEventListener('click', () => {
   mode = mode === 'breakout' ? 'pong' : 'breakout';
   modeBtn.textContent = mode === 'breakout' ? '🔄 Pong' : '🔄 Breakout';
   gameRunning = false;
+  resetRound();
   startOverlay.classList.add('active');
-  gameOverOverlay.classList.remove('active');
 });
 
 startBtn.addEventListener('click', initGame);

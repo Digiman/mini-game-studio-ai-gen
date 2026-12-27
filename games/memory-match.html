@@ -182,9 +182,10 @@ function flipCard(idx) {
     movesDisplay.textContent = moves;
     lock = true;
     if (cards[flipped[0]] === cards[flipped[1]]) {
-      matched.add(flipped[0]); matched.add(flipped[1]);
-      gridEl.children[flipped[0]].classList.add('matched');
-      gridEl.children[flipped[1]].classList.add('matched');
+      const [a, b] = flipped;
+      matched.add(a); matched.add(b);
+      if (gridEl.children[a]) gridEl.children[a].classList.add('matched');
+      if (gridEl.children[b]) gridEl.children[b].classList.add('matched');
       flipped = []; lock = false; pairs++;
       pairsDisplay.textContent = `${pairs}/${cards.length/2}`;
       if (matched.size === cards.length) {
@@ -195,8 +196,8 @@ function flipCard(idx) {
         winTimeout = setTimeout(() => { winOverlay.classList.add('active'); winTimeout = null; }, 400);
       }
     } else {
+      const [a, b] = flipped;
       flipTimeout = setTimeout(() => {
-        const [a, b] = flipped;
         if (a !== undefined && b !== undefined && gridEl.children[a] && gridEl.children[b]) {
           gridEl.children[a].textContent = '';
           gridEl.children[a].classList.remove('flipped');

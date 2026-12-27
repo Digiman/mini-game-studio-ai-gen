@@ -170,7 +170,7 @@ const levelDisplay = document.getElementById('levelDisplay');
 const undoBtn = document.getElementById('undoBtn');
 const resetBtn = document.getElementById('resetBtn');
 const prevBtn = document.getElementById('prevBtn');
-const nextBtn = document.getElementById('nextBtn2');
+const nextBtnBar = document.getElementById('nextBtn2');
 const winOverlay = document.getElementById('winOverlay');
 const nextBtnWin = document.getElementById('nextBtn');
 
@@ -314,7 +314,7 @@ document.addEventListener('keydown', (e) => {
 undoBtn.addEventListener('click', undo);
 resetBtn.addEventListener('click', () => loadLevel(currentLevel));
 prevBtn.addEventListener('click', () => loadLevel(currentLevel - 1));
-nextBtn.addEventListener('click', () => loadLevel(currentLevel + 1));
+nextBtnBar.addEventListener('click', () => loadLevel(currentLevel + 1));
 nextBtnWin.addEventListener('click', () => loadLevel(currentLevel + 1));
 
 // ── Touch controls (mobile) ──
