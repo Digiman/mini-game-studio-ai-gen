@@ -1,18 +1,19 @@
 # 🎹 Mini Piano / Sequencer
 
-A single-file HTML/JS music toy combining a playable piano keyboard with a 16-step sequencer, multiple waveforms, and a live audio visualizer.
+A single-file HTML/JS music toy combining a playable piano keyboard with a step sequencer, preset patterns, multiple waveforms, and a live audio visualizer.
 
 ## Features
 
 - **Playable Piano** — Two full octaves (C3–B4), click or use keyboard keys
-- **16-Step Sequencer** — 8 notes across 16 steps (configurable: 8, 16, or 32)
+- **Step Sequencer** — 8 notes across 8, 16, or 32 steps
+- **5 Preset Patterns** — Empty, Twinkle, Ode to Joy, Arpeggio, and Bassline
+- **Save / Load Pattern** — Store the current sequencer grid in `localStorage` (`mg_piano_pattern`)
 - **4 Waveforms** — Sine, Square, Sawtooth, Triangle — switch on the fly
-- **Live Visualizer** — Real-time waveform and frequency bar display
+- **Live Visualizer** — Waveform, spectrum, or both together
 - **BPM Control** — 40–240 BPM, adjusts tempo on the fly
 - **Volume Control** — Master volume slider
 - **Octave Shift** — Keyboard input respects the selected octave
 - **Export WAV** — Download the sequencer pattern as a `.wav` file
-- **Preset Patterns** — Start with an empty grid and build your own
 
 ## Controls
 
@@ -25,7 +26,11 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 | **▶ Play / ⏸ Pause** | Start/stop sequencer playback |
 | **⏹ Stop** | Stop and reset to step 1 |
 | **✕ Clear Seq** | Clear all sequencer cells |
+| **🎛 Preset** | Cycle through preset patterns (loads 16-step grid) |
 | **~ Waveform** | Cycle through Sine → Square → Sawtooth → Triangle |
+| **💾 Save** | Save current pattern (and step count) to `mg_piano_pattern` |
+| **📂 Load** | Load saved pattern from `mg_piano_pattern` |
+| **📊 Visualizer** | Cycle Both → Waveform → Spectrum |
 | **⬇ Save WAV** | Export the current pattern as a WAV file |
 
 ### Keyboard
@@ -51,6 +56,7 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 | **;** | E4 |
 | **Space** | Play / Pause |
 | **1–4** | Switch waveform |
+| **V** | Cycle visualizer mode |
 
 ### Controls
 
@@ -66,12 +72,23 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 The sequencer has 8 rows:
 - C3, D3, E3, F3, G3, A3, B3, C4
 
-Each cell toggles on/off with a click. The current step is highlighted in yellow during playback (green when a note is playing).
+Each cell toggles on/off with a click. The current step is highlighted in yellow during playback (green when a note is playing). Changing the step count clears the grid.
+
+### Saved Pattern Format
+
+The saved pattern is stored as JSON under `mg_piano_pattern`:
+
+```json
+{ "steps": 16, "rows": ["1000000000000000", "..."] }
+```
+
+Load validates the step count (8/16/32), row count (8), row length, and `0`/`1` characters before applying it.
 
 ## Visualizer
 
-- **Waveform**: Top line shows the live waveform of the most recently played note
-- **Frequency bars**: Bottom section shows a real-time frequency spectrum
+- **Both** — Live waveform trace plus frequency bars
+- **Waveform** — Oscilloscope trace only
+- **Spectrum** — Frequency bars only
 - Idle state shows a flat center line
 
 ## Export
@@ -95,8 +112,6 @@ games/piano-sequencer.html
 ## Possible Enhancements
 
 - MIDI input support
-- Sequencer pattern presets / save/load
 - Reverb, delay, or filter effects
 - Chord mode / arpeggiator
 - Record live piano into sequencer
-- More visualizer modes (spectrogram, oscilloscope)

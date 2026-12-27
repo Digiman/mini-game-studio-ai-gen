@@ -174,6 +174,14 @@
   .btn-wave:hover { box-shadow: 0 0 16px rgba(102,0,255,0.4); }
   .btn-save  { background: #00cc88; color: #0a0a12; }
   .btn-save:hover { box-shadow: 0 0 16px rgba(0,204,136,0.4); }
+  .btn-preset { background: #ff8800; color: #0a0a12; }
+  .btn-preset:hover { box-shadow: 0 0 16px rgba(255,136,0,0.4); }
+  .btn-load { background: #4488ff; color: #fff; }
+  .btn-load:hover { box-shadow: 0 0 16px rgba(68,136,255,0.4); }
+  .btn-vis { background: #00aacc; color: #0a0a12; }
+  .btn-vis:hover { box-shadow: 0 0 16px rgba(0,170,204,0.4); }
+
+  .seq-status { font-size: 0.6rem; color: #66ff88; min-height: 1em; margin-bottom: 2px; }
 
   .controls-row label {
     font-size: 0.7rem; color: #888;
@@ -248,11 +256,15 @@
     <button class="btn btn-play" id="playBtn">▶ Play</button>
     <button class="btn btn-stop" id="stopBtn">⏹ Stop</button>
     <button class="btn btn-clear" id="clearBtn">✕ Clear Seq</button>
+    <button class="btn btn-preset" id="presetBtn">🎛 Preset: Empty</button>
     <button class="btn btn-wave" id="waveBtn">~ Sine</button>
     <button class="btn btn-save" id="saveBtn">⬇ Save WAV</button>
   </div>
 
   <div class="controls-row">
+    <button class="btn btn-save" id="savePatternBtn">💾 Save</button>
+    <button class="btn btn-load" id="loadPatternBtn">📂 Load</button>
+    <button class="btn btn-vis" id="visBtn">📊 Both</button>
     <label>
       BPM
       <input type="range" id="bpmSlider" min="40" max="240" value="120">
@@ -282,8 +294,10 @@
     </label>
   </div>
 
+  <div class="seq-status" id="seqStatus" aria-live="polite"></div>
+
   <div class="key-hint">
-    <kbd>Click</kbd> keys / <kbd>A</kbd>–<kbd>K</kbd> piano · <kbd>Space</kbd> play/stop · <kbd>1</kbd>–<kbd>4</kbd> waveforms
+    <kbd>Click</kbd> keys / <kbd>A</kbd>–<kbd>K</kbd> piano · <kbd>Space</kbd> play/stop · <kbd>1</kbd>–<kbd>4</kbd> waveforms · <kbd>V</kbd> visualizer
   </div>
 </div>
 
@@ -328,8 +342,40 @@ const WAVE_TYPES = ['sine', 'square', 'sawtooth', 'triangle'];
 const WAVE_LABELS = ['~ Sine', '⎍ Square', '↗ Sawtooth', '△ Triangle'];
 let currentWaveIdx = 0;
 
+// ─── Sequencer Presets ──────────────────────────────────────────────────────
+// Rows are C3 D3 E3 F3 G3 A3 B3 C4; each string is 16 steps ('x' = on).
+const PATTERNS = [
+  { name: 'Empty', rows: [
+    '................','................','................','................',
+    '................','................','................','................',
+  ]},
+  { name: 'Twinkle', rows: [
+    '................','............xx..','..........xx....','........xx......',
+    '..xx..x.........','....xx..........','................','xx............x.',
+  ]},
+  { name: 'Ode to Joy', rows: [
+    '........xx.....x','.......x.....xx.','xx....x....xx...','..x..x..........',
+    '...xx...........','................','................','................',
+  ]},
+  { name: 'Arpeggio', rows: [
+    'x.......x.......','................','.x.....x.x.....x','................',
+    '..x...x...x...x.','................','...x.......x....','....x.......x...',
+  ]},
+  { name: 'Bassline', rows: [
+    'x...x...x...x...','................','................','................',
+    '..x.......x.....','......x.......x.','................','................',
+  ]},
+];
+const PATTERN_STORAGE_KEY = 'mg_piano_pattern';
+
+// ─── Visualizer Modes ───────────────────────────────────────────────────────
+const VIS_MODES = ['both', 'waveform', 'spectrum'];
+const VIS_LABELS = { both: '📊 Both', waveform: '📊 Waveform', spectrum: '📊 Spectrum' };
+let visModeIdx = 0;
+
 // ─── State ──────────────────────────────────────────────────────────────────
 let steps = 16;
+let presetIdx = 0;
 let sequencer = []; // Array of arrays: [row][step] = bool
 let activeNotes = {}; // noteKey -> { osc, gain, node }
 let isPlaying = false;
@@ -353,6 +399,11 @@ const octaveSelect = document.getElementById('octaveSelect');
 const stepsSelect = document.getElementById('stepsSelect');
 const visualizerCanvas = document.getElementById('visualizer');
 const visCtx = visualizerCanvas.getContext('2d');
+const presetBtn = document.getElementById('presetBtn');
+const savePatternBtn = document.getElementById('savePatternBtn');
+const loadPatternBtn = document.getElementById('loadPatternBtn');
+const visBtn = document.getElementById('visBtn');
+const seqStatus = document.getElementById('seqStatus');
 
 // ─── Build Piano ────────────────────────────────────────────────────────────
 const PIANO_OCTAVES = [3, 4];
@@ -496,6 +547,7 @@ function buildSequencer() {
       step.addEventListener('click', () => {
         sequencer[r][s] = !sequencer[r][s];
         step.classList.toggle('on');
+        presetBtn.textContent = '🎛 Preset: Custom';
       });
       stepsDiv.appendChild(step);
     }
@@ -508,19 +560,79 @@ function buildSequencer() {
 
 function updateCurrentStep() {
   const allSteps = sequencerEl.querySelectorAll('.seq-step');
-  const total = SEQ_NOTES.length * steps;
   allSteps.forEach((el, i) => {
     const s = i % steps;
-    const r = Math.floor(i / steps);
     el.classList.remove('current');
     if (s === currentStep && currentStep >= 0) {
-      if (sequencer[r] && sequencer[r][s]) {
-        el.classList.add('current');
-      } else {
-        el.classList.add('current');
-      }
+      el.classList.add('current');
     }
   });
+}
+
+function renderSequencerState() {
+  sequencerEl.querySelectorAll('.seq-step').forEach(el => {
+    const r = parseInt(el.dataset.row, 10);
+    const s = parseInt(el.dataset.step, 10);
+    el.classList.toggle('on', !!(sequencer[r] && sequencer[r][s]));
+  });
+}
+
+function applyPattern(idx) {
+  presetIdx = ((idx % PATTERNS.length) + PATTERNS.length) % PATTERNS.length;
+  const pat = PATTERNS[presetIdx];
+  stopSequencer();
+  stepsSelect.value = String(pat.rows[0].length);
+  buildSequencer();
+  for (let r = 0; r < SEQ_NOTES.length; r++) {
+    for (let s = 0; s < steps; s++) {
+      sequencer[r][s] = pat.rows[r][s] === 'x';
+    }
+  }
+  presetBtn.textContent = `🎛 Preset: ${pat.name}`;
+  renderSequencerState();
+}
+
+let statusTimeout = null;
+function setStatus(msg) {
+  seqStatus.textContent = msg;
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => { seqStatus.textContent = ''; }, 2500);
+}
+
+function savePattern() {
+  const payload = {
+    steps,
+    rows: sequencer.map(row => row.map(v => (v ? '1' : '0')).join('')),
+  };
+  try {
+    localStorage.setItem(PATTERN_STORAGE_KEY, JSON.stringify(payload));
+    setStatus('💾 Pattern saved');
+  } catch (e) {
+    setStatus('⚠ Could not save (storage unavailable)');
+  }
+}
+
+function loadPattern() {
+  let raw = null;
+  try { raw = localStorage.getItem(PATTERN_STORAGE_KEY); } catch (e) { raw = null; }
+  if (!raw) { setStatus('No saved pattern yet'); return; }
+  let data = null;
+  try { data = JSON.parse(raw); } catch (e) { data = null; }
+  const valid = data && [8, 16, 32].includes(data.steps) &&
+    Array.isArray(data.rows) && data.rows.length === SEQ_NOTES.length &&
+    data.rows.every(r => typeof r === 'string' && r.length === data.steps && /^[01]+$/.test(r));
+  if (!valid) { setStatus('⚠ Saved pattern is invalid'); return; }
+  stopSequencer();
+  stepsSelect.value = String(data.steps);
+  buildSequencer();
+  for (let r = 0; r < SEQ_NOTES.length; r++) {
+    for (let s = 0; s < steps; s++) {
+      sequencer[r][s] = data.rows[r][s] === '1';
+    }
+  }
+  renderSequencerState();
+  presetBtn.textContent = '🎛 Preset: Custom';
+  setStatus('📂 Pattern loaded');
 }
 
 // ─── Audio Engine ───────────────────────────────────────────────────────────
@@ -639,27 +751,32 @@ function drawVisualizer() {
   const bufferLength = 128;
   const dataArray = new Uint8Array(bufferLength);
 
-  // Draw combined waveform
+  const visMode = VIS_MODES[visModeIdx];
+
+  // Draw combined waveform / spectrum
   if (analysers.length > 0) {
     // Use the first analyser for visualization
     const analyser = analysers[0];
-    analyser.getByteTimeDomainData(dataArray);
 
-    visCtx.strokeStyle = '#66ff88';
-    visCtx.lineWidth = 2;
-    visCtx.shadowColor = '#66ff88';
-    visCtx.shadowBlur = 8;
-    visCtx.beginPath();
-    for (let i = 0; i < bufferLength; i++) {
-      const x = (i / bufferLength) * vw;
-      const y = (dataArray[i] / 255) * vh;
-      if (i === 0) visCtx.moveTo(x, y);
-      else visCtx.lineTo(x, y);
+    if (visMode !== 'spectrum') {
+      analyser.getByteTimeDomainData(dataArray);
+
+      visCtx.strokeStyle = '#66ff88';
+      visCtx.lineWidth = 2;
+      visCtx.shadowColor = '#66ff88';
+      visCtx.shadowBlur = 8;
+      visCtx.beginPath();
+      for (let i = 0; i < bufferLength; i++) {
+        const x = (i / bufferLength) * vw;
+        const y = (dataArray[i] / 255) * vh;
+        if (i === 0) visCtx.moveTo(x, y);
+        else visCtx.lineTo(x, y);
+      }
+      visCtx.stroke();
     }
-    visCtx.stroke();
 
     // Frequency bars
-    if (analysers.length > 0) {
+    if (visMode !== 'waveform') {
       const freqArray = new Uint8Array(bufferLength);
       analyser.getByteFrequencyData(freqArray);
       const barWidth = vw / 64;
@@ -792,6 +909,15 @@ clearBtn.addEventListener('click', () => {
     }
   }
   sequencerEl.querySelectorAll('.seq-step').forEach(el => el.classList.remove('on'));
+  presetBtn.textContent = '🎛 Preset: Custom';
+});
+
+presetBtn.addEventListener('click', () => applyPattern(presetIdx + 1));
+savePatternBtn.addEventListener('click', savePattern);
+loadPatternBtn.addEventListener('click', loadPattern);
+visBtn.addEventListener('click', () => {
+  visModeIdx = (visModeIdx + 1) % VIS_MODES.length;
+  visBtn.textContent = VIS_LABELS[VIS_MODES[visModeIdx]];
 });
 
 waveBtn.addEventListener('click', () => {
@@ -814,6 +940,7 @@ volSlider.addEventListener('input', () => { volValue.textContent = volSlider.val
 stepsSelect.addEventListener('change', () => {
   stopSequencer();
   buildSequencer();
+  presetBtn.textContent = '🎛 Preset: Custom';
 });
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
@@ -828,6 +955,7 @@ document.addEventListener('keydown', (e) => {
   if (key === '2') { currentWaveIdx = 1; waveBtn.textContent = WAVE_LABELS[1]; }
   if (key === '3') { currentWaveIdx = 2; waveBtn.textContent = WAVE_LABELS[2]; }
   if (key === '4') { currentWaveIdx = 3; waveBtn.textContent = WAVE_LABELS[3]; }
+  if (key === 'v') visBtn.click();
 
   const map = KEYBOARD_MAP[key];
   if (map) {

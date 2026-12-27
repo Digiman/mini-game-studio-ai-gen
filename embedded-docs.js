@@ -222,25 +222,38 @@ games/bubble-shooter.html
 `,
   'cellular-automata': `# 🌊 Cellular Automata
 
-A simulation sandbox with 3 rule systems: Conway's Game of Life, Falling Sand, and Seeds. Paint cells and watch them evolve.
+A simulation sandbox with 4 rule systems: Conway's Game of Life, HighLife, Falling Sand, and Seeds. Paint cells, load classic patterns, and watch them evolve.
 
 ## Features
 
-- **3 Modes** — Life, Sand, and Seeds
+- **4 Modes** — Life, HighLife, Sand, and Seeds
+- **Pattern Presets** — Cycle through Glider, Toad, Beacon, and R-pentomino
 - **Paint Brush** — Click and drag to draw cells (adjustable brush size)
 - **Play/Pause** — Run the simulation at adjustable speed
 - **Step** — Advance one generation at a time
 - **Random Preset** — Fill the grid with random cells
 - **Clear** — Reset the grid
-- **Wrap-Around** — Life mode wraps edges for infinite patterns
+- **Wrap-Around** — Life, HighLife, and Seeds wrap edges for infinite patterns
 
 ## Modes
 
 | Mode | Rule |
 |---|---|
 | 🌱 **Life** | Conway's Game of Life (B3/S23) |
+| ✹ **HighLife** | A cell is born with 3 or 6 neighbors, survives with 2 or 3 (B36/S23) |
 | 🏖 **Sand** | Particles fall down, slide diagonally |
-| 🌱 **Seeds** | B2/S — cells die unless they have exactly 2 neighbors |
+| 🌱 **Seeds** | B2/S — live cells always die; dead cells with exactly 2 neighbors are born |
+
+## Pattern Presets
+
+Click **✦ Pattern** (or press \`P\`) to cycle through the classic patterns placed in the center of the grid:
+
+| Pattern | Description |
+|---|---|
+| **Glider** | Small spaceship (3×3) |
+| **Toad** | Period-2 oscillator (4×2) |
+| **Beacon** | Period-2 oscillator (4×4) |
+| **R-pentomino** | 5-cell methuselah with long chaotic evolution |
 
 ## Controls
 
@@ -249,14 +262,17 @@ A simulation sandbox with 3 rule systems: Conway's Game of Life, Falling Sand, a
 | **Click/Drag** | Paint cells |
 | **Space** | Play/Pause |
 | **1** | Life mode |
-| **2** | Sand mode |
-| **3** | Seeds mode |
+| **2** | HighLife mode |
+| **3** | Sand mode |
+| **4** | Seeds mode |
+| **P** | Cycle pattern preset |
 
 ## File
 
 \`\`\`
 games/cellular-automata.html
-\`\`\``,
+\`\`\`
+`,
   'connect-four': `# ⚫ Connect Four
 
 Drop four discs in a row to win. Play against a Minimax AI opponent or locally with 2 players.
@@ -320,9 +336,11 @@ A single-file HTML/JS app that generates unique pixel-art landscapes using layer
 - **Pixel-Art Rendering** — Adjustable pixel size (1×1 to 8×8) for retro aesthetics
 - **7-Biome Color Palette**
   - 🌊 Deep Water → Shallow Water → Sand → Grass → Forest → Mountain → Snow
-- **Customizable Colors** — Click any biome swatch to pick a custom color
-- **URL Sharing** — All settings encoded in the URL hash (\`#seed=12345&octaves=6&pixel=4\`)
+- **5 Palette Presets** — Classic, Fantasy, Mars, Toxic, and Winter, cycled with one button
+- **Customizable Colors** — Click any biome swatch to pick a custom color (button switches to "Custom")
+- **URL Sharing** — Seed, octaves, and pixel size encoded in the URL hash (\`#seed=12345&octaves=6&pixel=4\`)
 - **PNG Export** — One-click download of the current landscape
+- **Subtle Fade-In** — New renders fade in briefly (skipped under reduced-motion)
 - **Responsive Layout** — Works on desktop and mobile
 
 ## How to Use
@@ -334,18 +352,19 @@ A single-file HTML/JS app that generates unique pixel-art landscapes using layer
 | **🌱 Generate** | Re-generate with current settings |
 | **Octaves slider** | More octaves = more detail (1–8) |
 | **Pixel Size slider** | Bigger pixels = chunkier look (1–8) |
-| **Palette swatches** | Click to change biome colors |
+| **🎨 Palette button** | Cycle through Classic, Fantasy, Mars, Toxic, Winter (and Custom after edits) |
+| **Palette swatches** | Click to change individual biome colors |
 | **🔗 Copy Link** | Copies a shareable URL to clipboard |
 | **⬇ PNG** | Downloads the landscape as a PNG image |
 
 ## Sharing
 
-The URL encodes the full state:
+The URL encodes the seed and render settings:
 \`\`\`
 index.html#seed=724183&octaves=6&pixel=4
 \`\`\`
 
-Send the link to anyone — they'll see the exact same landscape. No server required.
+Send the link to anyone — they'll see the exact same landscape and settings. No server required.
 
 ## Tech Stack
 
@@ -362,13 +381,13 @@ games/landscape-generator.html
 
 ## Possible Enhancements
 
-- Animated transitions between seeds
 - Side-view terrain elevation preview
-- Color palette presets (fantasy, mars, toxic wasteland)
-- Larger canvas sizes with web workers`,
+- Shareable palette colors in the URL
+- Larger canvas sizes with web workers
+`,
   'mandelbrot-explorer': `# 🌀 Mandelbrot Zoom Explorer
 
-A single-file HTML/JS interactive fractal viewer for the Mandelbrot set. Pan, zoom, and explore the infinite boundary with psychedelic color palettes and smooth iteration rendering.
+A single-file HTML/JS interactive fractal viewer for the Mandelbrot and Julia sets. Pan, zoom, and explore the infinite boundary with psychedelic color palettes and smooth iteration rendering.
 
 ## Features
 
@@ -377,12 +396,14 @@ A single-file HTML/JS interactive fractal viewer for the Mandelbrot set. Pan, zo
 - **Click-to-Zoom** — Click anywhere to center and zoom in 2×
 - **Scroll Zoom** — Scroll up/down to zoom in/out at the cursor position
 - **Pinch-to-Zoom** — Touch gesture support for mobile
+- **Julia Set Mode** — Toggle Julia mode (\`J\`) to render the Julia set for the current center point \`c\`; toggle off restores your Mandelbrot view
+- **View History** — Back/Forward buttons (50-step history) to retrace and revisit zoom/pan/mode changes
 - **5 Psychedelic Palettes** — Cycle through Rainbow, Fire & Ice, Electric, Deep Space, and Neon Dream
 - **Smooth Iteration** — Fractional escape count for clean, banding-free gradients
 - **Chunked Rendering** — Renders in 30-row chunks so the UI stays responsive
-- **Auto-Adapting Iterations** — More iterations as you zoom deeper (manual slider, 20–1000)
+- **Manual Iterations** — Max iteration slider (20–1000)
 - **Color Speed Slider** — Adjust how quickly colors cycle across iteration bands
-- **HUD** — Shows center coordinates, zoom level, and max iterations
+- **HUD** — Shows center coordinates (or Julia \`c\` in Julia mode), zoom level, and max iterations
 - **PNG Export** — Download the current view as a PNG
 - **Touch Support** — Pan and pinch-to-zoom on mobile
 
@@ -409,8 +430,10 @@ A single-file HTML/JS interactive fractal viewer for the Mandelbrot set. Pan, zo
 
 | Button | Action |
 |---|---|
-| **⟲ Reset View** | Return to the full Mandelbrot set |
+| **⟲ Reset View** | Return to the full set (Mandelbrot or Julia default view) |
 | **🎨 Cycle Palette** | Switch between 5 color palettes |
+| **🌀 Julia: Off/On** | Toggle Julia set mode using the current center as fixed \`c\` |
+| **◀ Back / Forward ▶** | Navigate through view history |
 | **🔍 +** | Zoom in 2× at center |
 | **🔍 −** | Zoom out 2× at center |
 | **⬇ PNG** | Download current view as PNG |
@@ -421,6 +444,9 @@ A single-file HTML/JS interactive fractal viewer for the Mandelbrot set. Pan, zo
 |---|---|
 | \`R\` | Reset view |
 | \`P\` | Cycle palette |
+| \`J\` | Toggle Julia mode |
+| \`B\` / \`←\` | History back |
+| \`F\` / \`→\` | History forward |
 | \`+\` / \`=\` | Zoom in |
 | \`-\` | Zoom out |
 
@@ -443,8 +469,8 @@ A single-file HTML/JS interactive fractal viewer for the Mandelbrot set. Pan, zo
 
 ## Rendering Details
 
-- **Algorithm**: Standard escape-time algorithm with smooth (fractional) iteration count
-- **Optimizations**: Cardioid/bulb detection for points known to be in the set
+- **Algorithm**: Escape-time algorithm with smooth (fractional) iteration count for both Mandelbrot (\`z₀ = 0\`, \`c = pixel\`) and Julia (\`z₀ = pixel\`, \`c = fixed\`)
+- **Optimizations**: Cardioid/bulb detection for Mandelbrot points known to be in the set
 - **Color mapping**: Linearly interpolated between palette entries using smooth iteration value
 - **Chunked rendering**: 30 rows per frame to keep the UI responsive during recomputation
 - **Debounced slider**: Iteration slider re-renders 200ms after you stop dragging
@@ -464,12 +490,11 @@ games/mandelbrot.html
 
 ## Possible Enhancements
 
-- Julia set mode (click a point to view its Julia set)
 - Deep zoom with arbitrary precision (BigInt / WASM)
-- Zoom history (back/forward navigation)
 - Bookmark/shareable URLs with coordinates
 - HiDPI / retina rendering
-- Web Workers for non-blocking computation`,
+- Web Workers for non-blocking computation
+`,
   'memory-match': `# 🃏 Memory Match
 
 A single-file HTML/JS card-flip matching game with timer, move counter, and configurable grid sizes.
@@ -555,6 +580,81 @@ games/minesweeper.html
 - Custom board size / mine count
 - Best-moves or efficiency stats
 - Long-press flagging for touch devices`,
+  'pacman': `# 👻 Neon Maze — Synthwave Pac-Man
+
+A single-file HTML/JS take on the arcade classic, wrapped in a hand-built synthwave world: six rotating neon mazes, four personality-driven ghosts, power pellets and bonus fruit, and four original synthwave tracks synthesized live with the Web Audio API.
+
+## Features
+
+- **Six handcrafted mazes** — every level rotates to the next 28 × 31 board, then cycles back to the first. Levels are endless.
+  - **Neon Boulevard** (244 pellets) — the canonical board
+  - **Coral Heights** (268) — twin top loops and nested coral pockets
+  - **Sunset Serpentine** (302) — long horizontal lanes with comb-toothed flanks
+  - **Laser Lanes** (274) — mirrored top blocks and laser-bar dividers
+  - **Electric Avenue** (276) — zig-zag corridors and a wide lower hall
+  - **Hyperion Heights** (270) — stacked horizontal bars and a tall central lane
+  - Every maze has the same four energizers, ghost house, side tunnel, Pac-Man start and fruit spot, so the rules never change.
+- **Four ghost personalities** — Blinky chases directly, Pinky aims four tiles ahead of Pac-Man, Inky doubles the vector from Blinky through Pac-Man, and Clyde chases only while he is far away. They alternate between scatter and chase phases, reverse on every mode change, speed up as the board empties, and get faster each level.
+- **Power pellets** — ghosts turn frightened, reverse, flash before wearing off, and slow down. Eating them scores **200 → 400 → 800 → 1,600** (combo caps at 1,600 per ghost). Eaten ghosts return home as eyes and come back out.
+- **Bonus fruit** — appears at 70 and 170 pellets eaten on every maze, stays for 9.5 seconds, and is worth 100 / 300 / 500 / 700 / 1,000 / 2,000 / 3,000 / 5,000 points as the levels climb.
+- **Endless progression** — clearing a level awards 1,000 points and leads into the next maze with faster ghosts and a shorter frightened window. One extra life at 10,000 points and every 10,000 after that.
+- **Four original synthwave tracks** — a new track takes over each level; **T** or the **Next Track** button switches immediately. All music and SFX are synthesized live (no samples, no copyrighted Pac-Man theme):
+  - **Neon Maze** — 108 BPM, A minor — classic outrun, four-on-the-floor
+  - **Midnight Drive** — 116 BPM, F♯ minor — night drive, gated clap, kick pickup
+  - **Sunset Grid** — 100 BPM, D minor — slow glide, half-time kick, triangle arp
+  - **Chrome Runner** — 124 BPM, E minor — high energy, octave-up saw arp, driving bass
+- **Arcade SFX** — waka chomp, power-up sweep, ghost-eat jingle, fruit chime, extra-life fanfare, READY jingle, level-clear run, death slide and UI clicks.
+- **Responsive board** — the 672 × 744 logical canvas scales to fill the viewport (up to 860 px wide on desktop) and re-renders its backing store at the board's on-screen size × device pixel ratio (up to 2.5×) so it stays crisp on hi-DPI screens.
+- **Mobile ready** — compact HUD, on-screen D-pad, swipe gestures on the maze, and dedicated phone-landscape layout.
+- **Lives, pause, game over, high score** — 3 lives, pause overlay with resume / restart, game-over summary with a "new high score" badge, and instant Play Again.
+- **Sound controls** — mute toggle (**M** and the header button), music ducks on the game-over screen, pauses cleanly with the game.
+
+## Controls
+
+| Action | Keyboard | Touch |
+|---|---|---|
+| Move | **Arrow keys** or **W A S D** | Swipe on the maze, or tap the on-screen D-pad |
+| Start / Play again | **Enter** | Tap the big button |
+| Pause / Resume | **P** or **Esc** | Center button on the D-pad, or the button in the maze's top-right corner |
+| Mute / Unmute | **M** | Sound button in the header |
+| Next track | **T** | Next Track button in the track card (or the ♪ Next button in the header on small screens) |
+
+## Scoring
+
+| Action | Points |
+|---|---|
+| Pellet | 10 |
+| Power pellet | 50 |
+| Ghost eaten while frightened | 200 → 400 → 800 → 1,600 (resets each power pellet) |
+| Bonus fruit (70 / 170 pellets) | 100 → 300 → 500 → 700 → 1,000 → 2,000 → 3,000 → 5,000 by level |
+| Level clear bonus | 1,000 |
+| Extra life | At 10,000 points, then every 10,000 |
+
+## Modes & Rules
+
+- **Scatter / chase** — the ghosts follow the classic mode schedule, reversing direction on every switch.
+- **Frightened mode** — starts at ~7.2 s on level 1 and shrinks to a 2.1 s floor on later levels; flashing warns that it is about to end.
+- **Ghost house** — only ghosts may pass the door; eyes travel home through the house and rejoin the chase.
+- **Side tunnel** — the row-14 tunnel wraps left ↔ right in every maze (Pac-Man and ghosts slow down while inside).
+- **Speed scaling** — each level adds a little ghost speed (capped), while Pac-Man stays at his classic pace.
+
+## Tech Stack
+
+- **Language**: Vanilla JavaScript (ES6) — no dependencies, no build step at runtime, no network requests
+- **Rendering**: Canvas 2D (layered offscreen canvases for backdrop, maze and sprites) + DOM/CSS glass HUD
+- **Audio**: Web Audio API — 4-track sequencer (detuned supersaw pads, filtered analog bass, arps, lead, drums, tempo-synced delay) + synthesized SFX
+- **Fonts**: Orbitron and Press Start 2P (SIL Open Font License), embedded as base64 \`woff2\` data URIs so the single file works offline
+- **Storage**: \`localStorage\` — \`mg_pacman_high\` (best score) and \`mg_pacman_muted\` (sound preference)
+- **Accessibility**: focus-visible outlines, ARIA labels on HUD groups, buttons and dialogs, \`prefers-reduced-motion\` path that removes non-essential animation
+
+## File
+
+\`\`\`
+games/pacman.html
+\`\`\`
+
+Single self-contained file (~200 KB): inline \`<style>\`, inline scripts and embedded fonts. The multi-file source project with its Node test suite lives alongside this repository in \`PacManGame/\`; \`games/pacman.html\` is generated from it.
+`,
   'particle-sandbox': `# ✦ Particle Sandbox
 
 A single-file HTML/JS physics playground where you can spawn, fling, and watch particles interact with gravity, wind, collisions, and bouncing. Click and drag to create particles — tweak every parameter in real time.
@@ -564,14 +664,17 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 - **Click & Drag Spawning** — Click to burst particles, drag to create a continuous stream
 - **Real-Time Physics** — Gravity, wind, drag, elastic collisions, and wall bouncing
 - **Spatial Grid Collision** — Efficient particle-particle collision detection using a spatial hash grid
-- **4 Toggle-able Forces**
+- **6 Toggle-able Options**
   - 🌍 **Gravity** — Pulls particles downward (adjustable strength)
   - 🌬 **Wind** — Constant horizontal force (adjustable)
   - ⚡ **Collide** — Particles bounce off each other with elastic collision response
   - ↗ **Bounce** — Particles bounce off screen edges (off: particles die when leaving screen)
+  - 🌠 **Trails** — Fade-out trail rendering instead of clearing each frame
+  - ▦ **Grid** — Toggle the subtle background dot grid
+- **5 Physics Presets** — Default, Volcano, Zero-G, Storm, and Bubbles
 - **Live Controls** — Adjust particle size, spawn speed, gravity strength, and wind strength in real time
 - **Color Picker** — Choose any color for spawned particles
-- **Keyboard Shortcuts** — Quick toggle forces and switch color presets
+- **Keyboard Shortcuts** — Quick toggle forces, trails/grid, and switch color presets
 - **Touch Support** — Works on mobile devices
 - **FPS Counter** — Monitor performance
 - **3,000 Particle Cap** — Automatic cleanup to maintain frame rate
@@ -592,6 +695,7 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 |---|---|
 | **✚ Spawn** | Burst 20 particles at a random location |
 | **✦ Burst 50** | Burst 50 particles at a random location |
+| **🎛 Preset** | Cycle through Default, Volcano, Zero-G, Storm, and Bubbles presets |
 | **✕ Clear** | Remove all particles |
 
 ### Toggles
@@ -602,6 +706,8 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 | 🌬 **Wind** | Off | \`W\` | Constant horizontal push |
 | ⚡ **Collide** | On | \`C\` | Particles bounce off each other |
 | ↗ **Bounce** | On | \`B\` | Particles bounce off walls (off = particles exit screen) |
+| 🌠 **Trails** | Off | \`T\` | Fade-out trails instead of clearing the frame |
+| ▦ **Grid** | On | \`D\` | Background dot grid |
 
 ### Sliders
 
@@ -620,6 +726,8 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 | \`W\` | Toggle wind |
 | \`C\` | Toggle collisions |
 | \`B\` | Toggle bounce |
+| \`T\` | Toggle trails |
+| \`D\` | Toggle grid |
 | \`1\` | Color preset: Orange |
 | \`2\` | Color preset: Cyan |
 | \`3\` | Color preset: Green |
@@ -648,27 +756,26 @@ games/particle-sandbox.html
 
 ## Possible Enhancements
 
-- Emitter presets (fire, smoke, water, sparkles)
-- Trails / fade-out effect
 - Attraction/repulsion points (click to add attractors)
 - Brush size control
 - Save/load configurations
-- Background grid or pattern toggle`,
+`,
   'piano-sequencer': `# 🎹 Mini Piano / Sequencer
 
-A single-file HTML/JS music toy combining a playable piano keyboard with a 16-step sequencer, multiple waveforms, and a live audio visualizer.
+A single-file HTML/JS music toy combining a playable piano keyboard with a step sequencer, preset patterns, multiple waveforms, and a live audio visualizer.
 
 ## Features
 
 - **Playable Piano** — Two full octaves (C3–B4), click or use keyboard keys
-- **16-Step Sequencer** — 8 notes across 16 steps (configurable: 8, 16, or 32)
+- **Step Sequencer** — 8 notes across 8, 16, or 32 steps
+- **5 Preset Patterns** — Empty, Twinkle, Ode to Joy, Arpeggio, and Bassline
+- **Save / Load Pattern** — Store the current sequencer grid in \`localStorage\` (\`mg_piano_pattern\`)
 - **4 Waveforms** — Sine, Square, Sawtooth, Triangle — switch on the fly
-- **Live Visualizer** — Real-time waveform and frequency bar display
+- **Live Visualizer** — Waveform, spectrum, or both together
 - **BPM Control** — 40–240 BPM, adjusts tempo on the fly
 - **Volume Control** — Master volume slider
 - **Octave Shift** — Keyboard input respects the selected octave
 - **Export WAV** — Download the sequencer pattern as a \`.wav\` file
-- **Preset Patterns** — Start with an empty grid and build your own
 
 ## Controls
 
@@ -681,7 +788,11 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 | **▶ Play / ⏸ Pause** | Start/stop sequencer playback |
 | **⏹ Stop** | Stop and reset to step 1 |
 | **✕ Clear Seq** | Clear all sequencer cells |
+| **🎛 Preset** | Cycle through preset patterns (loads 16-step grid) |
 | **~ Waveform** | Cycle through Sine → Square → Sawtooth → Triangle |
+| **💾 Save** | Save current pattern (and step count) to \`mg_piano_pattern\` |
+| **📂 Load** | Load saved pattern from \`mg_piano_pattern\` |
+| **📊 Visualizer** | Cycle Both → Waveform → Spectrum |
 | **⬇ Save WAV** | Export the current pattern as a WAV file |
 
 ### Keyboard
@@ -707,6 +818,7 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 | **;** | E4 |
 | **Space** | Play / Pause |
 | **1–4** | Switch waveform |
+| **V** | Cycle visualizer mode |
 
 ### Controls
 
@@ -722,12 +834,23 @@ A single-file HTML/JS music toy combining a playable piano keyboard with a 16-st
 The sequencer has 8 rows:
 - C3, D3, E3, F3, G3, A3, B3, C4
 
-Each cell toggles on/off with a click. The current step is highlighted in yellow during playback (green when a note is playing).
+Each cell toggles on/off with a click. The current step is highlighted in yellow during playback (green when a note is playing). Changing the step count clears the grid.
+
+### Saved Pattern Format
+
+The saved pattern is stored as JSON under \`mg_piano_pattern\`:
+
+\`\`\`json
+{ "steps": 16, "rows": ["1000000000000000", "..."] }
+\`\`\`
+
+Load validates the step count (8/16/32), row count (8), row length, and \`0\`/\`1\` characters before applying it.
 
 ## Visualizer
 
-- **Waveform**: Top line shows the live waveform of the most recently played note
-- **Frequency bars**: Bottom section shows a real-time frequency spectrum
+- **Both** — Live waveform trace plus frequency bars
+- **Waveform** — Oscilloscope trace only
+- **Spectrum** — Frequency bars only
 - Idle state shows a flat center line
 
 ## Export
@@ -751,42 +874,64 @@ games/piano-sequencer.html
 ## Possible Enhancements
 
 - MIDI input support
-- Sequencer pattern presets / save/load
 - Reverb, delay, or filter effects
 - Chord mode / arpeggiator
 - Record live piano into sequencer
-- More visualizer modes (spectrogram, oscilloscope)`,
+`,
   'pixel-art-editor': `# 🎨 Pixel Art Editor
 
-A browser-based pixel art drawing tool with undo/redo, flood fill, configurable canvas size, and PNG export.
+A browser-based pixel art drawing tool with undo/redo, flood fill, mirror symmetry, configurable canvas sizes, project save/load, and PNG export.
 
 ## Features
 
 - **Drawing** — Click and drag to paint pixels
 - **Eraser** — Toggle eraser mode to remove pixels
-- **Flood Fill** — Click to fill contiguous areas with color
+- **Flood Fill** — Toggle fill mode and click to fill contiguous areas with color
+- **Mirror Symmetry** — Toggle X and/or Y mirroring to draw mirrored pixels in real time
 - **Undo/Redo** — Full history stack (up to 50 states)
 - **Color Palette** — 14 preset colors + custom color picker
-- **Canvas Sizes** — 8×8, 16×16, 24×32, 48×48
+- **Canvas Sizes** — 8×8, 16×16, 24×24, 32×32, 48×48, 64×64 (resizing preserves the top-left square of the artwork)
 - **Pen Size** — 1×1 to 4×4 brush
-- **Grid Lines** — Subtle guides for precision
+- **Grid Lines** — Subtle guides for precision (shown up to 32×32)
+- **Save / Load Project** — Store the grid in \`localStorage\` (\`mg_pixel_art_grid\`)
 - **PNG Export** — Download your artwork
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| **Click/Drag** | Paint |
+| **Click/Drag** | Paint (or flood-fill when Fill mode is active) |
 | **Z** | Undo |
 | **Y** | Redo |
 | **E** | Toggle eraser |
-| **G** | Flood fill mode |
+| **G** | Toggle flood-fill mode |
+| **M** | Toggle Mirror X |
+| **N** | Toggle Mirror Y |
+| **S** | Save project |
+| **L** | Load project |
+
+| UI | Action |
+|---|---|
+| **Size display / 🔲 grid size** | Cycle canvas size (8, 16, 24, 32, 48, 64) |
+| **⇔ Mirror X / ⇕ Mirror Y** | Toggle horizontal / vertical symmetry |
+| **💾 Save / 📂 Load** | Save/load project in \`mg_pixel_art_grid\` |
+
+## Saved Project Format
+
+The project is stored as JSON under \`mg_pixel_art_grid\`:
+
+\`\`\`json
+{ "size": 16, "pixels": ["#1a1a2e", "..."] }
+\`\`\`
+
+Load validates the size (8/16/24/32/48/64), pixel count (\`size × size\`), and hex color strings before applying it.
 
 ## File
 
 \`\`\`
 games/pixel-art-editor.html
-\`\`\``,
+\`\`\`
+`,
   'platformer': `# 🚀 Neon Platformer
 
 A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, hazards, coins, and 5 handcrafted levels. Collect coins, stomp enemies, and reach the flag to advance.
@@ -1036,16 +1181,19 @@ games/snake.html
 - Multiplayer on same keyboard`,
   'sokoban': `# 🧩 Sokoban
 
-Push-box puzzle game with 5 levels, undo support, and keyboard controls.
+Push-box puzzle game with 5 levels, undo support, move/push counters, best-move records, and keyboard controls.
 
 ## Features
 
 - **5 Levels** — Increasing difficulty
-- **Undo** — Step back through your moves
+- **Move & Push Counters** — Track every step and every box push
+- **Best Moves per Level** — Saved in \`localStorage\` (\`mg_sokoban_best_1\` … \`mg_sokoban_best_5\`) and shown as ★ New Best on win
+- **Level Select** — Jump directly to any of the 5 levels; completed levels are marked
+- **Undo** — Step back through your moves (restores push count too)
 - **Reset** — Restart the current level
-- **Level Navigation** — Previous/Next buttons
 - **Win Detection** — All boxes on goals = level complete
-- **Keyboard Controls** — Arrow keys or WASD
+- **Sound Effects** — Inline Web Audio \`sfx()\` for moves and level completion
+- **Keyboard Controls** — Arrow keys or WASD, plus touch d-pad on mobile
 
 ## Controls
 
@@ -1060,12 +1208,14 @@ Push-box puzzle game with 5 levels, undo support, and keyboard controls.
 | **↩ Undo** | Step back |
 | **🔄 Reset** | Restart level |
 | **◀ Prev / Next ▶** | Change level |
+| **1–5** | Jump to a specific level |
 
 ## File
 
 \`\`\`
 games/sokoban.html
-\`\`\``,
+\`\`\`
+`,
   'space-invaders': `# 👾 Neon Space Invaders
 
 A single-file HTML/JS implementation of the classic retro fixed-canvas shooter with neon visuals, breakable shields, UFO bonuses, and progressive waves.

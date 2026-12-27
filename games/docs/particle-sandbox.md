@@ -7,14 +7,17 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 - **Click & Drag Spawning** — Click to burst particles, drag to create a continuous stream
 - **Real-Time Physics** — Gravity, wind, drag, elastic collisions, and wall bouncing
 - **Spatial Grid Collision** — Efficient particle-particle collision detection using a spatial hash grid
-- **4 Toggle-able Forces**
+- **6 Toggle-able Options**
   - 🌍 **Gravity** — Pulls particles downward (adjustable strength)
   - 🌬 **Wind** — Constant horizontal force (adjustable)
   - ⚡ **Collide** — Particles bounce off each other with elastic collision response
   - ↗ **Bounce** — Particles bounce off screen edges (off: particles die when leaving screen)
+  - 🌠 **Trails** — Fade-out trail rendering instead of clearing each frame
+  - ▦ **Grid** — Toggle the subtle background dot grid
+- **5 Physics Presets** — Default, Volcano, Zero-G, Storm, and Bubbles
 - **Live Controls** — Adjust particle size, spawn speed, gravity strength, and wind strength in real time
 - **Color Picker** — Choose any color for spawned particles
-- **Keyboard Shortcuts** — Quick toggle forces and switch color presets
+- **Keyboard Shortcuts** — Quick toggle forces, trails/grid, and switch color presets
 - **Touch Support** — Works on mobile devices
 - **FPS Counter** — Monitor performance
 - **3,000 Particle Cap** — Automatic cleanup to maintain frame rate
@@ -35,6 +38,7 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 |---|---|
 | **✚ Spawn** | Burst 20 particles at a random location |
 | **✦ Burst 50** | Burst 50 particles at a random location |
+| **🎛 Preset** | Cycle through Default, Volcano, Zero-G, Storm, and Bubbles presets |
 | **✕ Clear** | Remove all particles |
 
 ### Toggles
@@ -45,6 +49,8 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 | 🌬 **Wind** | Off | `W` | Constant horizontal push |
 | ⚡ **Collide** | On | `C` | Particles bounce off each other |
 | ↗ **Bounce** | On | `B` | Particles bounce off walls (off = particles exit screen) |
+| 🌠 **Trails** | Off | `T` | Fade-out trails instead of clearing the frame |
+| ▦ **Grid** | On | `D` | Background dot grid |
 
 ### Sliders
 
@@ -63,6 +69,8 @@ A single-file HTML/JS physics playground where you can spawn, fling, and watch p
 | `W` | Toggle wind |
 | `C` | Toggle collisions |
 | `B` | Toggle bounce |
+| `T` | Toggle trails |
+| `D` | Toggle grid |
 | `1` | Color preset: Orange |
 | `2` | Color preset: Cyan |
 | `3` | Color preset: Green |
@@ -91,9 +99,6 @@ games/particle-sandbox.html
 
 ## Possible Enhancements
 
-- Emitter presets (fire, smoke, water, sparkles)
-- Trails / fade-out effect
 - Attraction/repulsion points (click to add attractors)
 - Brush size control
 - Save/load configurations
-- Background grid or pattern toggle

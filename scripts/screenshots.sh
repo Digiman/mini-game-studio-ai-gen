@@ -10,9 +10,32 @@ OUT_DIR="$ROOT/screenshots"
 mkdir -p "$OUT_DIR"
 
 # Each entry: "filename.html" -> "captured.png"  (screenshot = source basename)
+# NOTE: scripts/screenshots.mjs is the preferred tool — it drives every game
+# with a richer setup and per-game viewport. This shell fallback covers all
+# games registered below with a simple start-overlay dismiss.
 GAMES=(
   "2048.html"
+  "asteroids.html"
+  "bubble-shooter.html"
+  "cellular-automata.html"
+  "connect-four.html"
+  "landscape-generator.html"
+  "mandelbrot.html"
+  "memory-match.html"
+  "minesweeper.html"
+  "pacman.html"
+  "particle-sandbox.html"
+  "piano-sequencer.html"
+  "pixel-art-editor.html"
+  "platformer.html"
+  "pong-breakout.html"
+  "reaction-test.html"
+  "snake.html"
+  "sokoban.html"
   "space-invaders.html"
+  "sudoku.html"
+  "tetris.html"
+  "tower-defense.html"
   "wordle.html"
 )
 

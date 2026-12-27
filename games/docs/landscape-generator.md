@@ -9,9 +9,11 @@ A single-file HTML/JS app that generates unique pixel-art landscapes using layer
 - **Pixel-Art Rendering** — Adjustable pixel size (1×1 to 8×8) for retro aesthetics
 - **7-Biome Color Palette**
   - 🌊 Deep Water → Shallow Water → Sand → Grass → Forest → Mountain → Snow
-- **Customizable Colors** — Click any biome swatch to pick a custom color
-- **URL Sharing** — All settings encoded in the URL hash (`#seed=12345&octaves=6&pixel=4`)
+- **5 Palette Presets** — Classic, Fantasy, Mars, Toxic, and Winter, cycled with one button
+- **Customizable Colors** — Click any biome swatch to pick a custom color (button switches to "Custom")
+- **URL Sharing** — Seed, octaves, and pixel size encoded in the URL hash (`#seed=12345&octaves=6&pixel=4`)
 - **PNG Export** — One-click download of the current landscape
+- **Subtle Fade-In** — New renders fade in briefly (skipped under reduced-motion)
 - **Responsive Layout** — Works on desktop and mobile
 
 ## How to Use
@@ -23,18 +25,19 @@ A single-file HTML/JS app that generates unique pixel-art landscapes using layer
 | **🌱 Generate** | Re-generate with current settings |
 | **Octaves slider** | More octaves = more detail (1–8) |
 | **Pixel Size slider** | Bigger pixels = chunkier look (1–8) |
-| **Palette swatches** | Click to change biome colors |
+| **🎨 Palette button** | Cycle through Classic, Fantasy, Mars, Toxic, Winter (and Custom after edits) |
+| **Palette swatches** | Click to change individual biome colors |
 | **🔗 Copy Link** | Copies a shareable URL to clipboard |
 | **⬇ PNG** | Downloads the landscape as a PNG image |
 
 ## Sharing
 
-The URL encodes the full state:
+The URL encodes the seed and render settings:
 ```
 index.html#seed=724183&octaves=6&pixel=4
 ```
 
-Send the link to anyone — they'll see the exact same landscape. No server required.
+Send the link to anyone — they'll see the exact same landscape and settings. No server required.
 
 ## Tech Stack
 
@@ -51,7 +54,6 @@ games/landscape-generator.html
 
 ## Possible Enhancements
 
-- Animated transitions between seeds
 - Side-view terrain elevation preview
-- Color palette presets (fantasy, mars, toxic wasteland)
+- Shareable palette colors in the URL
 - Larger canvas sizes with web workers

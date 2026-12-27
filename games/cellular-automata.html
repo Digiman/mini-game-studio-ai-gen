@@ -40,6 +40,8 @@
   .btn-mode:hover { box-shadow: 0 0 16px rgba(102,0,255,0.4); }
   .btn-preset { background: #ff8800; color: #0a0a12; }
   .btn-preset:hover { box-shadow: 0 0 16px rgba(255,136,0,0.4); }
+  .btn-pattern { background: #00aacc; color: #0a0a12; }
+  .btn-pattern:hover { box-shadow: 0 0 16px rgba(0,170,204,0.4); }
   .controls label { font-size: 0.7rem; color: #888; display: inline-flex; align-items: center; gap: 4px; }
   input[type="range"] { width: 56px; accent-color: #4488ff; }
   .key-hint { font-size: 0.55rem; color: #444; margin-top: 4px; }
@@ -72,12 +74,13 @@
     <button class="btn btn-clear" id="clearBtn">✕ Clear</button>
     <button class="btn btn-mode" id="modeBtn">🌱 Life</button>
     <button class="btn btn-preset" id="presetBtn">🎲 Random</button>
+    <button class="btn btn-pattern" id="patternBtn">✦ Glider</button>
   </div>
   <div class="controls">
     <label>Brush <input type="range" id="brushSlider" min="1" max="6" value="2"><span id="brushValue">2</span></label>
     <label>Speed <input type="range" id="speedSlider" min="1" max="30" value="10"></label>
   </div>
-  <div class="key-hint"><kbd>Click</kbd> <kbd>Drag</kbd> paint · <kbd>Space</kbd> play · <kbd>1</kbd> Life · <kbd>2</kbd> Sand · <kbd>3</kbd> Seeds</div>
+  <div class="key-hint"><kbd>Click</kbd> <kbd>Drag</kbd> paint · <kbd>Space</kbd> play · <kbd>1</kbd> Life · <kbd>2</kbd> HighLife · <kbd>3</kbd> Sand · <kbd>4</kbd> Seeds · <kbd>P</kbd> pattern</div>
 </div>
 <script>
 const canvas = document.getElementById('canvas');
@@ -90,12 +93,22 @@ const stepBtn = document.getElementById('stepBtn');
 const clearBtn = document.getElementById('clearBtn');
 const modeBtn = document.getElementById('modeBtn');
 const presetBtn = document.getElementById('presetBtn');
+const patternBtn = document.getElementById('patternBtn');
 const brushSlider = document.getElementById('brushSlider');
 const brushValue = document.getElementById('brushValue');
 const speedSlider = document.getElementById('speedSlider');
 
 const GRID_W = 100, GRID_H = 100;
 const CELL = 5;
+const MODES = ['life', 'highlife', 'sand', 'seeds'];
+const MODE_LABELS = { life: '🌱 Life', highlife: '✹ HighLife', sand: '🏖 Sand', seeds: '🌱 Seeds' };
+const PATTERNS = [
+  { name: 'Glider', rows: ['.#.', '..#', '###'] },
+  { name: 'Toad', rows: ['.###', '###.'] },
+  { name: 'Beacon', rows: ['##..', '##..', '..##', '..##'] },
+  { name: 'R-pentomino', rows: ['.##', '##.', '.#.'] },
+];
+let patternIdx = 0;
 let grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0));
 let gen = 0, playing = false, mode = 'life', mouseDown = false;
 let timerId = null;
@@ -132,18 +145,29 @@ function stepSand() {
   grid = next; gen++;
 }
 
+function stepHighLife() {
+  const next = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0));
+  for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+    const n = countNeighbors(grid, r, c);
+    if (grid[r][c] === 1) next[r][c] = (n === 2 || n === 3) ? 1 : 0;
+    else next[r][c] = (n === 3 || n === 6) ? 1 : 0;
+  }
+  grid = next; gen++;
+}
+
 function stepSeeds() {
   const next = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0));
   for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
     const n = countNeighbors(grid, r, c);
-    if (grid[r][c] === 1) next[r][c] = (n === 1 || n === 2) ? 1 : 0;
-    else next[r][c] = (n === 2) ? 1 : 0;
+    // Standard Seeds B2/S: live cells always die; dead cells with exactly 2 neighbours are born
+    if (grid[r][c] === 0 && n === 2) next[r][c] = 1;
   }
   grid = next; gen++;
 }
 
 function step() {
   if (mode === 'life') stepLife();
+  else if (mode === 'highlife') stepHighLife();
   else if (mode === 'sand') stepSand();
   else stepSeeds();
   draw();
@@ -162,9 +186,10 @@ function draw() {
   ctx.fillRect(0,0,W,H);
   const imgData = ctx.createImageData(W, H);
   const data = imgData.data;
+  const colors = { life: [100,220,80], highlife: [180,120,255], sand: [220,180,80], seeds: [80,180,220] };
+  const color = colors[mode] || colors.life;
   for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
     if (grid[r][c] === 1) {
-      const color = mode === 'life' ? [100,220,80] : mode === 'sand' ? [220,180,80] : [80,180,220];
       for (let dy = 0; dy < CELL; dy++) for (let dx = 0; dx < CELL; dx++) {
         const px = c * CELL + dx, py = r * CELL + dy;
         const idx = (py * W + px) * 4;
@@ -205,19 +230,50 @@ function togglePlay() {
   else clearInterval(timerId);
 }
 
+function stopPlayback() {
+  if (playing) {
+    clearInterval(timerId);
+    timerId = null;
+    playing = false;
+    playBtn.textContent = '▶ Play';
+    playBtn.classList.remove('playing');
+  }
+}
+
+function setMode(m) {
+  mode = m;
+  modeBtn.textContent = MODE_LABELS[m];
+  stopPlayback();
+  grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0));
+  gen = 0;
+  draw(); updateHUD();
+}
+
+function applyPattern(idx) {
+  patternIdx = ((idx === undefined ? patternIdx + 1 : idx) % PATTERNS.length + PATTERNS.length) % PATTERNS.length;
+  const pat = PATTERNS[patternIdx];
+  stopPlayback();
+  grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0));
+  const h = pat.rows.length, w = pat.rows[0].length;
+  const r0 = Math.floor((GRID_H - h) / 2), c0 = Math.floor((GRID_W - w) / 2);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    if (pat.rows[r][c] === '#') grid[r0 + r][c0 + c] = 1;
+  }
+  gen = 0;
+  patternBtn.textContent = `✦ ${pat.name}`;
+  draw(); updateHUD();
+}
+
 playBtn.addEventListener('click', togglePlay);
 stepBtn.addEventListener('click', step);
 clearBtn.addEventListener('click', () => { grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0)); gen = 0; draw(); updateHUD(); });
 
 modeBtn.addEventListener('click', () => {
-  const modes = ['life', 'sand', 'seeds'];
-  const idx = modes.indexOf(mode);
-  mode = modes[(idx + 1) % modes.length];
-  modeBtn.textContent = mode === 'life' ? '🌱 Life' : mode === 'sand' ? '🏖 Sand' : '🌱 Seeds';
-  if (playing) { clearInterval(timerId); togglePlay(); }
-  grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0)); gen = 0;
-  draw(); updateHUD();
+  const idx = MODES.indexOf(mode);
+  setMode(MODES[(idx + 1) % MODES.length]);
 });
+
+patternBtn.addEventListener('click', () => applyPattern());
 
 presetBtn.addEventListener('click', () => {
   const p = Math.random() < 0.5 ? 0.3 : 0.5;
@@ -230,9 +286,11 @@ speedSlider.addEventListener('input', () => { if (playing) { clearInterval(timer
 
 document.addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-  if (e.key === '1') { mode = 'life'; modeBtn.textContent = '🌱 Life'; grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0)); gen = 0; draw(); updateHUD(); }
-  if (e.key === '2') { mode = 'sand'; modeBtn.textContent = '🏖 Sand'; grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0)); gen = 0; draw(); updateHUD(); }
-  if (e.key === '3') { mode = 'seeds'; modeBtn.textContent = '🌱 Seeds'; grid = Array.from({length: GRID_H}, () => Array(GRID_W).fill(0)); gen = 0; draw(); updateHUD(); }
+  if (e.key === '1') setMode('life');
+  if (e.key === '2') setMode('highlife');
+  if (e.key === '3') setMode('sand');
+  if (e.key === '4') setMode('seeds');
+  if (e.key === 'p' || e.key === 'P') applyPattern();
 });
 
 // Init with glider
