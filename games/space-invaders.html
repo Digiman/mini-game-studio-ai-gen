@@ -50,6 +50,15 @@
 
   .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
 
+  .power-status {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    min-height: 22px; margin-top: 6px;
+  }
+  .power-badge {
+    padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px;
+  }
+
   .btn {
     padding: 8px 20px; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700;
     cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.2s;
@@ -114,7 +123,7 @@
     <div class="overlay active" id="startOverlay">
       <h2 class="start-title">▶ Space Invaders</h2>
       <p class="help">Swipe or use <kbd>←</kbd><kbd>→</kbd> to move, <kbd>Space</kbd> to shoot.
-        Destroy the invader formation before they reach the bottom. Shields and UFOs give bonus points.</p>
+        Destroy the formation before it reaches the bottom. Grab drops for spread, double-shot and shields — every 3rd wave brings a boss.</p>
       <button class="btn btn-start" id="startBtn">Start Game</button>
     </div>
 
@@ -129,6 +138,8 @@
   <div class="controls">
     <button class="btn btn-restart" id="restartBtn2">Restart</button>
   </div>
+
+  <div class="power-status" id="powerStatus"></div>
 
   <div class="key-hint">
     <kbd>←</kbd> <kbd>→</kbd> move · <kbd>Space</kbd> shoot · <kbd>P</kbd> / <kbd>Esc</kbd> pause
@@ -163,6 +174,7 @@ const scoreDisplay = document.getElementById('scoreDisplay');
 const highDisplay = document.getElementById('highDisplay');
 const waveDisplay = document.getElementById('waveDisplay');
 const livesDisplay = document.getElementById('livesDisplay');
+const powerStatus = document.getElementById('powerStatus');
 const finalScore = document.getElementById('finalScore');
 const newHighBadge = document.getElementById('newHighBadge');
 const startOverlay = document.getElementById('startOverlay');
@@ -189,8 +201,46 @@ let autoPaused = false; // pause triggered by the tab losing focus
 let animId = null;
 let lastTime = 0;
 let keys = { left: false, right: false };
+let boss = null;
+let powerups = [];
+let power = { spread: 0, double: 0, shield: false };
+let bannerText = '';
+let bannerTimer = 0;
+let lastPowerHUD = '';
+const POWER_DURATION = 10; // seconds for timed drops
+const POWER_TYPES = [
+  { id: 'spread', color: '#ff66cc' },
+  { id: 'double', color: '#00ffff' },
+  { id: 'shield', color: '#66ff88' },
+];
 
 highDisplay.textContent = highScore;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
 
 // ─── HUD ────────────────────────────────────────────────────────────────────
 function updateHUD() {
@@ -202,13 +252,24 @@ function updateHUD() {
 // ─── Setup ──────────────────────────────────────────────────────────────────
 function spawnInvaders() {
   invaders = [];
-  const alive = 1 + wave * 0.15; // mild difficulty scaling handled via speed
+  boss = null;
+  const hasBoss = wave % 3 === 0;
+  if (hasBoss) {
+    const hp = 18 + wave * 4;
+    boss = {
+      x: W / 2, y: 46, w: 84, h: 38,
+      hp, maxHp: hp,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      fireTimer: 0, hitFlash: 0, alive: true,
+    };
+  }
+  const startTop = INV_TOP + (hasBoss ? 26 : 0);
   for (let r = 0; r < INV_ROWS; r++) {
     for (let c = 0; c < INV_COLS; c++) {
       const type = r < 1 ? 2 : r < 3 ? 1 : 0;   // bottom rows = high score
       invaders.push({
         x: 70 + c * INV_SPACING_X,
-        y: INV_TOP + r * INV_SPACING_Y,
+        y: startTop + r * INV_SPACING_Y,
         w: 26, h: 20,
         type,
         alive: true,
@@ -287,25 +348,77 @@ function resetGame() {
   playerBullets = [];
   enemyBullets = [];
   particles = [];
-  player = { x: W / 2, dir: 0, canFire: true, lastFire: 0 };
+  powerups = [];
+  power = { spread: 0, double: 0, shield: false };
+  lastPowerHUD = '';
+  bannerText = '';
+  bannerTimer = 0;
+  player = { x: W / 2, dir: 0, canFire: true, lastFire: 0, fireHeld: false };
   spawnInvaders();
   spawnShields();
   ufo.active = false;
   invStepTimer = 0;
   invDir = 1;
   updateHUD();
+  updatePowerHUD();
 }
 
 function startGame() {
   resetGame();
+  bannerText = 'WAVE 1';
+  bannerTimer = 2;
   startOverlay.classList.remove('active');
   gameOverOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
   lastTime = performance.now();
   updateHUD();
+  updatePowerHUD();
   if (animId) cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
+}
+
+function showBanner(text, seconds = 2) {
+  bannerText = text;
+  bannerTimer = seconds;
+}
+
+function updatePowerHUD() {
+  const items = [];
+  if (power.spread > 0) items.push({ text: `✦ Spread ${Math.ceil(power.spread)}s`, color: '#ff66cc' });
+  if (power.double > 0) items.push({ text: `⧫ Double ${Math.ceil(power.double)}s`, color: '#00ffff' });
+  if (power.shield) items.push({ text: '🛡 Shield', color: '#66ff88' });
+  const key = items.map(i => i.text).join('|');
+  if (key === lastPowerHUD) return;
+  lastPowerHUD = key;
+  powerStatus.innerHTML = '';
+  for (const it of items) {
+    const badge = document.createElement('span');
+    badge.className = 'power-badge';
+    badge.style.color = it.color;
+    badge.textContent = it.text;
+    powerStatus.appendChild(badge);
+  }
+}
+
+function spawnPowerup(x, y, force) {
+  if (!force && Math.random() > 0.09) return;
+  const def = POWER_TYPES[Math.floor(Math.random() * POWER_TYPES.length)];
+  powerups.push({
+    x, y, vy: 1.5, type: def.id, color: def.color,
+    phase: Math.random() * Math.PI * 2,
+  });
+  if (powerups.length > 8) powerups.shift();
+}
+
+function collectPowerup(p) {
+  if (p.type === 'shield') power.shield = true;
+  else power[p.type] = POWER_DURATION;
+  score += 25;
+  spawnExplosion(p.x, p.y, p.color, 12);
+  sfx('score');
+  updateHUD();
+  updatePowerHUD();
 }
 
 // ─── Particles ──────────────────────────────────────────────────────────────
@@ -328,10 +441,13 @@ function spawnExplosion(x, y, color, count) {
 // ─── Game over / lose life ──────────────────────────────────────────────────
 function loseLife() {
   lives--;
+  sfx('lose');
   updateHUD();
   playerBullets = [];
   enemyBullets = [];
-  player = { x: W / 2, dir: 0, canFire: true, lastFire: 0 };
+  power = { spread: 0, double: 0, shield: false };
+  updatePowerHUD();
+  player = { x: W / 2, dir: 0, canFire: true, lastFire: 0, fireHeld: false };
   if (lives <= 0) {
     gameOver();
   }
@@ -358,6 +474,7 @@ function togglePause() {
   gamePaused = !gamePaused;
   autoPaused = false;
   if (!gamePaused) lastTime = performance.now();
+  drawAll();
 }
 
 // Pause automatically when the tab loses focus; resume when it returns.
@@ -385,6 +502,22 @@ function invadersAdvance() {
   for (const inv of invaders) if (inv.alive) inv.x += invDir * (1.2 + wave * 0.12);
 }
 
+function firePlayerBullets() {
+  const y = PLAYER_Y - 20;
+  const add = (x, vx = 0) => playerBullets.push({ x, y, vx, alive: true, fromPlayer: true });
+  if (power.spread > 0) {
+    add(player.x, 0);
+    add(player.x - 8, -1.6);
+    add(player.x + 8, 1.6);
+  } else if (power.double > 0) {
+    add(player.x - 8, 0);
+    add(player.x + 8, 0);
+  } else {
+    add(player.x, 0);
+  }
+  while (playerBullets.length > 18) playerBullets.shift();
+}
+
 function update(dt) {
   // player movement
   let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -393,18 +526,22 @@ function update(dt) {
     player.x = Math.max(16, Math.min(W - 16, player.x));
   }
 
-  // auto-fire while holding space handled in input; also support hold-to-fire
-  // player firing handled in keys.right/space via keydown; also add hold
+  // power-up timers
+  if (power.spread > 0) { power.spread = Math.max(0, power.spread - dt); updatePowerHUD(); }
+  if (power.double > 0) { power.double = Math.max(0, power.double - dt); updatePowerHUD(); }
+  if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+
+  // hold-to-fire
   if (player.fireHeld && player.canFire && performance.now() - player.lastFire >= PLAYER_FIRE_CD) {
-    playerBullets.push({ x: player.x, y: PLAYER_Y - 20, alive: true, fromPlayer: true });
+    firePlayerBullets();
     player.lastFire = performance.now();
-    if (playerBullets.length > 4) playerBullets.shift();
   }
 
   // move player bullets
   for (const b of playerBullets) {
     b.y -= BULLET_SPEED;
-    if (b.y < 0) b.alive = false;
+    if (b.vx) b.x += b.vx;
+    if (b.y < 0 || b.x < -10 || b.x > W + 10) b.alive = false;
   }
 
   // UFO
@@ -416,6 +553,25 @@ function update(dt) {
     ufo.x = Math.random() < 0.5 ? -40 : W + 40;
     ufo.dir = ufo.x < 0 ? 1 : -1;
     ufo.y = 40;
+  }
+
+  // boss movement / firing
+  if (boss && boss.alive) {
+    boss.x += boss.dir * (1.1 + wave * 0.04);
+    if (boss.x < 60) { boss.x = 60; boss.dir = 1; }
+    if (boss.x > W - 60) { boss.x = W - 60; boss.dir = -1; }
+    if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt * 6);
+    boss.fireTimer += dt;
+    if (boss.fireTimer >= 1.5) {
+      boss.fireTimer = 0;
+      const by = boss.y + boss.h / 2;
+      const bvy = ENEMY_BULLET_SPEED + wave * 0.1;
+      enemyBullets.push({ x: boss.x, y: by, vy: bvy, vx: 0, alive: true });
+      enemyBullets.push({ x: boss.x - 20, y: by, vy: bvy, vx: -1.2, alive: true });
+      enemyBullets.push({ x: boss.x + 20, y: by, vy: bvy, vx: 1.2, alive: true });
+      if (enemyBullets.length > 12) enemyBullets.splice(0, enemyBullets.length - 12);
+      sfx('move');
+    }
   }
 
   // invader step timer
@@ -433,13 +589,26 @@ function update(dt) {
       const shooter = aliveInv[Math.floor(Math.random() * aliveInv.length)];
       const lowestSameCol = invaders.filter(i => i.alive && Math.abs(i.x - shooter.x) < 20)
         .sort((a, b) => b.y - a.y)[0];
-      enemyBullets.push({ x: lowestSameCol.x, y: lowestSameCol.y + 18, vy: ENEMY_BULLET_SPEED + wave * 0.15 });
+      enemyBullets.push({ x: lowestSameCol.x, y: lowestSameCol.y + 18, vy: ENEMY_BULLET_SPEED + wave * 0.15, alive: true });
       if (enemyBullets.length > 6) enemyBullets.shift();
     }
   }
   for (const b of enemyBullets) {
     b.y += b.vy;
-    if (b.y > H) b.alive = false;
+    if (b.vx) b.x += b.vx;
+    if (b.y > H || b.x < -10 || b.x > W + 10) b.alive = false;
+  }
+
+  // falling power-ups
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const p = powerups[i];
+    p.y += p.vy;
+    p.x += Math.sin(performance.now() / 320 + p.phase) * 0.5;
+    if (p.y > H + 20) { powerups.splice(i, 1); continue; }
+    if (Math.abs(p.x - player.x) < 30 && p.y > PLAYER_Y - 36 && p.y < PLAYER_Y + 16) {
+      collectPowerup(p);
+      powerups.splice(i, 1);
+    }
   }
 
   // collisions: player bullets vs invaders/ufo/shields
@@ -457,7 +626,27 @@ function update(dt) {
       score += 150 + wave * 25;
       b.alive = false;
       spawnExplosion(ufo.x, ufo.y, '#ffcc00', 20);
+      sfx('score');
+      spawnPowerup(ufo.x, ufo.y, true);
       updateHUD();
+      continue;
+    }
+    // vs boss
+    if (boss && boss.alive && b.x > boss.x - boss.w / 2 && b.x < boss.x + boss.w / 2 && b.y > boss.y - boss.h / 2 && b.y < boss.y + boss.h / 2) {
+      b.alive = false;
+      boss.hp--;
+      boss.hitFlash = 1;
+      spawnExplosion(b.x, b.y, '#ffcc00', 5);
+      sfx('hit');
+      if (boss.hp <= 0) {
+        boss.alive = false;
+        boss.hp = 0;
+        score += 300 + wave * 50;
+        spawnExplosion(boss.x, boss.y, '#ff66cc', 42);
+        spawnPowerup(boss.x, boss.y, true);
+        sfx('win');
+        updateHUD();
+      }
       continue;
     }
     // vs invaders
@@ -469,6 +658,8 @@ function update(dt) {
         const pts = inv.type === 0 ? 10 : inv.type === 1 ? 20 : 30;
         score += pts;
         spawnExplosion(inv.x, inv.y, inv.type === 2 ? '#ff4466' : '#66ff88', 12);
+        sfx('hit');
+        spawnPowerup(inv.x, inv.y, false);
         updateHUD();
         break;
       }
@@ -485,6 +676,13 @@ function update(dt) {
     }
     if (b.x > player.x - PLAYER_W / 2 && b.x < player.x + PLAYER_W / 2 && b.y > PLAYER_Y - 15 && b.y < PLAYER_Y + 10) {
       b.alive = false;
+      if (power.shield) {
+        power.shield = false;
+        spawnExplosion(player.x, PLAYER_Y, '#66ff88', 22);
+        sfx('hit');
+        updatePowerHUD();
+        break;
+      }
       spawnExplosion(player.x, PLAYER_Y, '#00ffff', 25);
       loseLife();
       break;
@@ -496,17 +694,29 @@ function update(dt) {
     if (inv.alive && inv.y + inv.h / 2 >= PLAYER_Y - 18) {
       spawnExplosion(inv.x, inv.y, '#ff4466', 14);
       inv.alive = false;
-      loseLife();
+      if (power.shield) {
+        power.shield = false;
+        spawnExplosion(player.x, PLAYER_Y, '#66ff88', 22);
+        sfx('hit');
+        updatePowerHUD();
+      } else {
+        loseLife();
+      }
       break;
     }
   }
 
   // wave complete?
-  if (gameRunning && invaders.every(i => !i.alive)) {
+  if (gameRunning && invaders.every(i => !i.alive) && (!boss || !boss.alive)) {
     wave++;
+    score += 100;
     updateHUD();
-    spawnInvaders();
+    sfx('clear');
+    playerBullets = [];
+    enemyBullets = [];
     invStepTimer = 0;
+    spawnInvaders();
+    showBanner(wave % 3 === 0 ? `WAVE ${wave} — BOSS!` : `WAVE ${wave}`);
   }
 
   // particles
@@ -587,6 +797,51 @@ function drawShield(ctx, sh) {
   }
 }
 
+function drawBoss(ctx) {
+  if (!boss || !boss.alive) return;
+  const b = boss;
+  ctx.save();
+  ctx.fillStyle = b.hitFlash > 0.2 ? '#ffffff' : '#ff66cc';
+  ctx.shadowColor = '#ff00cc';
+  ctx.shadowBlur = 18;
+  ctx.fillRect(b.x - 42, b.y - 10, 84, 18);
+  ctx.fillRect(b.x - 28, b.y - 22, 56, 12);
+  ctx.fillRect(b.x - 52, b.y - 2, 14, 14);
+  ctx.fillRect(b.x + 38, b.y - 2, 14, 14);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0a0a12';
+  ctx.fillRect(b.x - 22, b.y - 17, 10, 8);
+  ctx.fillRect(b.x + 12, b.y - 17, 10, 8);
+  ctx.fillStyle = '#ffcc00';
+  ctx.fillRect(b.x - 5, b.y + 2, 10, 8);
+  ctx.restore();
+  const pct = Math.max(0, b.hp / b.maxHp);
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(W / 2 - 80, 14, 160, 5);
+  ctx.fillStyle = '#ff66cc';
+  ctx.shadowColor = '#ff66cc'; ctx.shadowBlur = 8;
+  ctx.fillRect(W / 2 - 80, 14, 160 * pct, 5);
+  ctx.restore();
+}
+
+function drawPowerup(ctx, p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.fillStyle = p.color;
+  ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.moveTo(0, -12); ctx.lineTo(12, 0); ctx.lineTo(0, 12); ctx.lineTo(-12, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0a0a12';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const glyph = p.type === 'spread' ? '✦' : p.type === 'double' ? '2' : 'S';
+  ctx.fillText(glyph, 0, 1);
+  ctx.restore();
+}
+
 function drawAll() {
   ctx.clearRect(0, 0, W, H);
   // bg
@@ -612,6 +867,12 @@ function drawAll() {
     if (!inv.alive) continue;
     drawInvader(ctx, inv.x, inv.y, inv.type, t);
   }
+
+  // boss
+  drawBoss(ctx);
+
+  // power-ups
+  for (const p of powerups) drawPowerup(ctx, p);
 
   // ufo
   if (ufo.active) {
@@ -656,7 +917,51 @@ function drawAll() {
   ctx.shadowBlur = 0;
 
   // player
-  if (lives > 0) drawPlayer(ctx);
+  if (lives > 0) {
+    drawPlayer(ctx);
+    if (power.shield) {
+      ctx.save();
+      ctx.strokeStyle = '#66ff88';
+      ctx.shadowColor = '#66ff88';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(player.x, PLAYER_Y - 4, 28 + Math.sin(performance.now() / 150) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // wave banner
+  if (bannerTimer > 0 && bannerText) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, bannerTimer);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#ff66cc';
+    ctx.shadowBlur = 18;
+    ctx.fillText(bannerText, W / 2, 132);
+    ctx.restore();
+  }
+
+  // pause overlay
+  if (gamePaused && gameRunning) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,8,15,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#00ffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 16;
+    ctx.fillText('PAUSED', W / 2, H / 2 + 4);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#888';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Press P or Esc to resume', W / 2, H / 2 + 34);
+    ctx.restore();
+  }
 }
 
 // ─── Main loop ──────────────────────────────────────────────────────────────

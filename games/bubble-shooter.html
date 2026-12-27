@@ -37,6 +37,8 @@
   .hud .score .v { color: #00ffff; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hud .best .v { color: #ffcc00; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hud .level .v { color: #ff66cc; font-weight: 700; }
+  .hud .combo { color: #ff8800; font-weight: 700; font-size: 0.78rem; opacity: 0.45; transition: opacity 0.2s, text-shadow 0.2s; }
+  .hud .combo.hot { opacity: 1; text-shadow: 0 0 10px rgba(255, 136, 0, 0.6); }
 
   .game-wrap {
     position: relative; display: inline-block;
@@ -60,6 +62,12 @@
   }
   .btn-power.on { background: #ff66cc; color: #0a0a12; box-shadow: 0 0 16px rgba(255,102,204,0.4); }
   .btn-power:disabled { opacity: 0.4; cursor: default; }
+  .btn-bomb {
+    background: #3a1a10; color: #ff8800; border: 1px solid #ff880055;
+    font-weight: 700; font-size: 0.75rem;
+  }
+  .btn-bomb.on { background: #ff8800; color: #0a0a12; box-shadow: 0 0 16px rgba(255,136,0,0.45); }
+  .btn-bomb:disabled { opacity: 0.4; cursor: default; }
 
   .btn {
     padding: 8px 20px; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700;
@@ -113,6 +121,7 @@
 
   <div class="hud">
     <div class="score">Score <span class="v" id="scoreDisplay" aria-live="polite">0</span></div>
+    <div class="combo" id="comboDisplay" aria-live="off">Combo ×1</div>
     <div class="level">Level <span class="v" id="levelDisplay" aria-live="polite">1</span></div>
     <div class="best">Best <span class="v" id="highDisplay" aria-live="polite">0</span></div>
   </div>
@@ -123,7 +132,7 @@
     <div class="overlay active" id="startOverlay">
       <h2 class="start-title">▶ Bubble Shooter</h2>
       <div class="final-score" style="margin-bottom:14px;color:#666;font-size:0.8rem;">
-        aim with mouse / touch · click to shoot · match 3+ to pop
+        aim with mouse / touch · click to shoot · match 3+ to pop · 4+ charges bomb
       </div>
       <button class="btn btn-start" id="startBtn">Start Game</button>
     </div>
@@ -143,11 +152,12 @@
 
   <div class="controls">
     <button class="btn btn-power" id="powerBtn" disabled>⚡ Rainbow Bomb (0)</button>
+    <button class="btn btn-bomb" id="bombBtn" disabled>💣 Blast Bomb (0)</button>
     <button class="btn btn-restart" id="restartBtn2">New Game</button>
   </div>
 
   <div class="key-hint">
-    aim with <kbd>mouse</kbd>/<kbd>touch</kbd> · <kbd>click</kbd> to shoot · <kbd>Space</kbd> shoot
+    aim with <kbd>mouse</kbd>/<kbd>touch</kbd> · <kbd>click</kbd> to shoot · <kbd>Space</kbd> shoot · <kbd>B</kbd> arm blast bomb
   </div>
 </div>
 
@@ -170,6 +180,8 @@ const highDisplay = document.getElementById('highDisplay');
 const levelDisplay = document.getElementById('levelDisplay');
 const queueEl = document.getElementById('queue');
 const powerBtn = document.getElementById('powerBtn');
+const bombBtn = document.getElementById('bombBtn');
+const comboDisplay = document.getElementById('comboDisplay');
 const finalScore = document.getElementById('finalScore');
 const finalBubbles = document.getElementById('finalBubbles');
 const newHighBadge = document.getElementById('newHighBadge');
@@ -188,12 +200,44 @@ if (highScore > 0 && !localStorage.getItem('mg_bubble_shooter_high') && localSto
 let level = 1;
 let poppedTotal = 0;
 let powerCharges = 0; // rainbow-bomb charges
+let bombCharges = 0;  // blast-bomb charges
+let bombArmed = false;
+let combo = 0;
+let particles = [];
+let shake = 0;
 let gameRunning = false;
 let gamePaused = false;
 let autoPaused = false; // pause triggered by the tab losing focus
 let gameLoopId = null;
+const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 
 highDisplay.textContent = highScore;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
 
 // ─── Grid geometry (staggered hex grid, grid hangs from the top) ─────────────
 // Odd-numbered columns are shifted down by ROW_H/2. This layout is used by both
@@ -242,17 +286,18 @@ function findCellNear(x, y){
 }
 
 // ─── Spawning & waves ────────────────────────────────────────────────────────
-function randomColor(){ return COLORS[Math.floor(Math.random() * COLORS.length)]; }
+function activeColors(){ return COLORS.slice(0, Math.min(COLORS.length, 3 + level)); }
+function randomColor(){ const pool = activeColors(); return pool[Math.floor(Math.random() * pool.length)]; }
 
 function startLevel(lvl){
   grid = {};
+  level = lvl;
   // Fill 3 rows of bubbles hanging from the ceiling.
   for(let r = 0; r < 3; r++){
     for(let c = 0; c < COLS; c++){
       grid[cellKey(c, r)] = randomColor();
     }
   }
-  level = lvl;
   queue = [];
   for(let i = 0; i < 3; i++) queue.push(randomColor());
   updateQueueUI();
@@ -287,12 +332,25 @@ function updateAim(x, y){
 function shoot(){
   if(!gameRunning || projectile) return;
   const speed = 9;
+  if(bombArmed){
+    if(bombCharges <= 0){ bombArmed = false; updatePowerUI(); return; }
+    bombCharges--; bombArmed = false; updatePowerUI();
+    projectile = {
+      x: shooterX(), y: SHOOTER_Y,
+      dx: Math.cos(aimAngle) * speed,
+      dy: Math.sin(aimAngle) * speed,
+      color: '#ff8800', bomb: true
+    };
+    sfx('move');
+    return;
+  }
   projectile = {
     x: shooterX(), y: SHOOTER_Y,
     dx: Math.cos(aimAngle) * speed,
     dy: Math.sin(aimAngle) * speed,
     color: nextShot()
   };
+  sfx('move');
 }
 
 // ─── Physics update ──────────────────────────────────────────────────────────
@@ -326,38 +384,41 @@ function stepProjectile(){
 
 function placeProjectile(){
   const p = projectile;
-  const cell = findCellNear(p.x, p.y);
   projectile = null;
+  if(!p) return;
+  if(p.bomb){ explodeBomb(p.x, p.y); return; }
+  const cell = findCellNear(p.x, p.y);
   if(!cell) { if(gameRunning) gameOver(); return; }
   grid[cellKey(cell.c, cell.r)] = p.color;
 
-  let gained = 0;
-  const popped = popGroup(cell.c, cell.r);
-  if(popped > 0){
-    gained += popped * 10;
-    poppedTotal += popped;
-    // Chains of 4+ pop a rainbow-bomb charge
-    if(popped >= 4){
+  const poppedCells = popGroup(cell.c, cell.r);
+  let base = 0;
+  if(poppedCells.length){
+    base += poppedCells.length * 10;
+    poppedCells.forEach(b => spawnBurst(b.x, b.y, b.color, 6));
+    if(poppedCells.length >= 4){
       powerCharges = Math.min(3, powerCharges + 1);
       updatePowerUI();
     }
+    if(poppedCells.length >= 5){
+      bombCharges = Math.min(3, bombCharges + 1);
+      updatePowerUI();
+    }
   }
-  const dropped = collectDrops();
-  if(dropped > 0){ gained += dropped * 5; poppedTotal += dropped; }
-
-  if(gained > 0){
-    score += gained;
-    const newLevel = Math.floor(score / 80) + 1;
-    if(newLevel > level) level = newLevel;
+  const droppedCells = collectDrops();
+  if(droppedCells.length){
+    base += droppedCells.length * 5;
+    droppedCells.forEach(b => spawnBurst(b.x, b.y, b.color, 4));
   }
-  updateHUD();
-
-  if(checkCeilingOver()) { gameOver(); }
+  applyGain(base, poppedCells.length + droppedCells.length, {
+    sound: droppedCells.length ? 'score' : (poppedCells.length ? 'hit' : null)
+  });
+  if(checkCeilingOver()) gameOver();
 }
 
 function popGroup(c, r){
   const col = at(c, r);
-  if(!col) return 0;
+  if(!col) return [];
   const seen = new Set([cellKey(c, r)]);
   const stack = [[c, r]];
   while(stack.length){
@@ -367,11 +428,15 @@ function popGroup(c, r){
       if(!seen.has(k) && at(nc, nr) === col){ seen.add(k); stack.push([nc, nr]); }
     }
   }
-  if(seen.size >= 3){
-    seen.forEach(k => delete grid[k]);
-    return seen.size;
-  }
-  return 0;
+  if(seen.size < 3) return [];
+  const cells = [];
+  seen.forEach(k => {
+    const [cc, rr] = k.split(',').map(Number);
+    const pos = cellPos(cc, rr);
+    cells.push({x: pos.x, y: pos.y, color: grid[k]});
+    delete grid[k];
+  });
+  return cells;
 }
 
 function collectDrops(){
@@ -389,9 +454,14 @@ function collectDrops(){
       if(!connected.has(k) && at(nc, nr)){ connected.add(k); stack.push([nc, nr]); }
     }
   }
-  let dropped = 0;
+  const dropped = [];
   for(const key in grid){
-    if(!connected.has(key)){ delete grid[key]; dropped++; }
+    if(!connected.has(key)){
+      const [cc, rr] = key.split(',').map(Number);
+      const pos = cellPos(cc, rr);
+      dropped.push({x: pos.x, y: pos.y, color: grid[key]});
+      delete grid[key];
+    }
   }
   return dropped;
 }
@@ -407,32 +477,123 @@ function checkCeilingOver(){
   return false;
 }
 
-// ─── Rainbow Bomb power-up ───────────────────────────────────────────────────
+// ─── Power-ups ───────────────────────────────────────────────────────────────
 function updatePowerUI(){
   powerBtn.disabled = powerCharges <= 0;
   powerBtn.textContent = `⚡ Rainbow Bomb (${powerCharges})`;
   powerBtn.classList.toggle('on', powerCharges > 0);
+  bombBtn.disabled = bombCharges <= 0 && !bombArmed;
+  bombBtn.textContent = bombArmed ? `💣 Armed — shoot!` : `💣 Blast Bomb (${bombCharges})`;
+  bombBtn.classList.toggle('on', bombArmed || bombCharges > 0);
+}
+
+function toggleBomb(){
+  if(!gameRunning || projectile) return;
+  if(!bombArmed && bombCharges <= 0) return;
+  bombArmed = !bombArmed;
+  updatePowerUI();
+  draw();
 }
 
 function firePower(){
   if(!gameRunning || powerCharges <= 0) return;
   const col = queue[0];
-  let removed = 0;
+  const removed = [];
   for(const key in grid){
     if(grid[key] === col){
+      const [cc, rr] = key.split(',').map(Number);
+      const pos = cellPos(cc, rr);
+      removed.push({x: pos.x, y: pos.y, color: grid[key]});
       delete grid[key];
-      removed++;
     }
   }
-  if(removed > 0){
-    poppedTotal += removed;
-    score += removed * 10;
-  }
+  if(removed.length === 0) return;
   powerCharges--;
   updatePowerUI();
-  updateHUD();
+  removed.forEach(b => spawnBurst(b.x, b.y, b.color, 7));
+  const dropped = collectDrops();
+  dropped.forEach(b => spawnBurst(b.x, b.y, b.color, 5));
+  applyGain(removed.length * 10 + dropped.length * 5, removed.length + dropped.length, {
+    sound: dropped.length ? 'score' : 'hit'
+  });
   if(checkCeilingOver()) gameOver();
   draw();
+}
+
+function explodeBomb(x, y){
+  const radius = R * 3.1;
+  const removed = [];
+  for(const key in grid){
+    const [cc, rr] = key.split(',').map(Number);
+    const pos = cellPos(cc, rr);
+    if(Math.hypot(pos.x - x, pos.y - y) <= radius){
+      removed.push({x: pos.x, y: pos.y, color: grid[key]});
+      delete grid[key];
+    }
+  }
+  removed.forEach(b => spawnBurst(b.x, b.y, b.color, 8));
+  const dropped = collectDrops();
+  dropped.forEach(b => spawnBurst(b.x, b.y, b.color, 5));
+  applyGain(removed.length * 15 + dropped.length * 5, removed.length + dropped.length, { bomb: true });
+  if(checkCeilingOver()) gameOver();
+}
+
+// ─── Combo, particles & screen shake ─────────────────────────────────────────
+function applyGain(base, removedCount, opts={}){
+  if(base > 0){
+    combo++;
+    const mult = Math.min(5, combo);
+    score += Math.round(base * mult);
+    poppedTotal += removedCount;
+    const newLevel = Math.floor(score / 80) + 1;
+    const leveledUp = newLevel > level;
+    if(leveledUp) level = newLevel;
+    if(opts.bomb){
+      shake = Math.max(shake, Math.min(14, 6 + removedCount * 0.7));
+      if(!leveledUp) sfx('clear');
+    } else if(leveledUp){
+      sfx('clear');
+    } else if(opts.sound){
+      sfx(opts.sound);
+    }
+    if(!opts.bomb && removedCount >= 5){
+      shake = Math.max(shake, Math.min(12, 4 + removedCount * 0.6));
+    }
+  } else {
+    combo = 0;
+  }
+  updateComboUI();
+  updateHUD();
+}
+
+function updateComboUI(){
+  comboDisplay.textContent = `Combo ×${Math.min(5, Math.max(1, combo))}`;
+  comboDisplay.classList.toggle('hot', combo >= 2);
+}
+
+function spawnBurst(x, y, color, count){
+  const n = reducedMotion ? Math.max(2, Math.round(count * 0.35)) : count;
+  for(let i = 0; i < n; i++){
+    const a = Math.random() * Math.PI * 2;
+    const sp = 0.8 + Math.random() * 2.8;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 0.8,
+      life: 24 + Math.random() * 22,
+      maxLife: 46,
+      color,
+      size: 2 + Math.random() * 3,
+    });
+  }
+}
+
+function updateEffects(){
+  for(const p of particles){
+    p.x += p.vx; p.y += p.vy; p.vy += 0.1; p.life--;
+  }
+  if(particles.length) particles = particles.filter(p => p.life > 0);
+  if(shake > 0) shake = shake < 0.4 ? 0 : shake * 0.86;
 }
 
 // ─── HUD ─────────────────────────────────────────────────────────────────────
@@ -453,6 +614,31 @@ function drawBubble(x, y, color, r, glow){
   ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.28, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255,255,255,0.45)';
   ctx.fill();
+}
+
+function drawBomb(x, y, r){
+  const pulse = 1 + Math.sin(performance.now() / 90) * 0.08;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff8800';
+  ctx.shadowColor = '#ff4400'; ctx.shadowBlur = 18;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = '#2a1008';
+  ctx.fill();
+  ctx.fillStyle = '#ffcc00';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.25, y - r * 0.28, r * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,136,0,0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, r + 4 + Math.sin(performance.now() / 160) * 2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawAim(){
@@ -486,6 +672,11 @@ function draw(){
   ctx.fillStyle = '#0e0e1c';
   ctx.fillRect(0, 0, BOARD_W, BOARD_H);
 
+  ctx.save();
+  if(shake > 0 && !reducedMotion){
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+
   // danger line
   ctx.strokeStyle = 'rgba(255,68,102,0.25)';
   ctx.setLineDash([4, 4]);
@@ -499,14 +690,28 @@ function draw(){
     drawBubble(pos.x, pos.y, grid[key], R, false);
   }
 
+  // particles
+  for(const p of particles){
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   // projectile
   if(projectile){
-    drawBubble(projectile.x, projectile.y, projectile.color, R, true);
+    if(projectile.bomb) drawBomb(projectile.x, projectile.y, R);
+    else drawBubble(projectile.x, projectile.y, projectile.color, R, true);
   }
 
   // shooter at the bottom holding the current color
   drawAim();
-  drawBubble(shooterX(), SHOOTER_Y, queue[0], R, true);
+  if(bombArmed) drawBomb(shooterX(), SHOOTER_Y, R);
+  else drawBubble(shooterX(), SHOOTER_Y, queue[0], R, true);
+
+  ctx.restore();
 }
 
 // ─── Game loop ───────────────────────────────────────────────────────────────
@@ -514,6 +719,8 @@ function gameLoop(){
   if(!gameRunning) return;
   if(gamePaused){ gameLoopId = requestAnimationFrame(gameLoop); return; }
   stepProjectile();
+  if(!gameRunning){ gameLoopId = null; return; }
+  updateEffects();
   draw();
   gameLoopId = requestAnimationFrame(gameLoop);
 }
@@ -531,13 +738,16 @@ document.addEventListener('visibilitychange', () => {
 // ─── Start / Over ────────────────────────────────────────────────────────────
 function startGame(){
   startLevel(1);
-  score = 0; poppedTotal = 0;
-  powerCharges = 0;
+  score = 0; poppedTotal = 0; combo = 0;
+  powerCharges = 0; bombCharges = 0; bombArmed = false;
+  particles = []; shake = 0;
   updatePowerUI();
+  updateComboUI();
   updateHUD();
   startOverlay.classList.remove('active');
   gameOverOverlay.classList.remove('active');
   gameRunning = true;
+  gamePaused = false;
   draw();
   if(gameLoopId) cancelAnimationFrame(gameLoopId);
   gameLoopId = requestAnimationFrame(gameLoop);
@@ -546,6 +756,7 @@ function startGame(){
 function gameOver(){
   if(!gameRunning) return;
   gameRunning = false;
+  sfx('lose');
   if(gameLoopId){ cancelAnimationFrame(gameLoopId); gameLoopId = null; }
   finalScore.textContent = score;
   finalBubbles.textContent = poppedTotal;
@@ -592,12 +803,14 @@ document.addEventListener('keydown', (e) => {
   if(e.key === ' ' || e.key === 'ArrowUp'){ e.preventDefault(); shoot(); }
   else if(e.key === 'ArrowLeft'){ shooterCol = Math.max(0, shooterCol - 1); if(gameRunning) draw(); }
   else if(e.key === 'ArrowRight'){ shooterCol = Math.min(COLS - 1, shooterCol + 1); if(gameRunning) draw(); }
+  else if(e.key === 'b' || e.key === 'B'){ e.preventDefault(); toggleBomb(); }
 });
 
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn2').addEventListener('click', startGame);
 powerBtn.addEventListener('click', firePower);
+bombBtn.addEventListener('click', toggleBomb);
 
 // ─── Initial draw ────────────────────────────────────────────────────────────
 startLevel(1);
