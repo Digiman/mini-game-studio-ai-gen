@@ -130,6 +130,13 @@
     box-shadow: 0 0 16px rgba(255, 0, 204, 0.3);
   }
   .btn-restart:hover { box-shadow: 0 0 24px rgba(255, 0, 204, 0.5); }
+  .btn-theme {
+    background: #1a1a2e;
+    color: #aa66ff;
+    border: 1px solid #aa66ff55;
+    box-shadow: none;
+  }
+  .btn-theme:hover { background: #24243e; color: #cc99ff; }
 
   .key-hint {
     font-size: 0.7rem;
@@ -231,6 +238,8 @@
   .powerup-badge.grow    { background: #ff00cc; color: #fff; box-shadow: 0 0 10px rgba(255,0,204,0.4); }
   .powerup-badge.shrink  { background: #66ff66; color: #0a0a12; box-shadow: 0 0 10px rgba(102,255,102,0.4); }
   .powerup-badge.shield  { background: #ffcc00; color: #0a0a12; box-shadow: 0 0 10px rgba(255,204,0,0.4); }
+  .powerup-badge.ghost   { background: #aa66ff; color: #0a0a12; box-shadow: 0 0 10px rgba(170,102,255,0.4); }
+  .powerup-badge.magnet  { background: #ff66aa; color: #0a0a12; box-shadow: 0 0 10px rgba(255,102,170,0.4); }
 
   .touch-pad {
     display: grid;
@@ -328,6 +337,10 @@
 
   <div class="powerup-indicator" id="powerupIndicator"></div>
 
+  <div class="controls">
+    <button class="btn btn-theme" id="themeBtn">🎨 Theme: Neon</button>
+  </div>
+
   <div class="touch-pad">
     <button id="touchUp" class="touch-btn">▲</button>
     <button id="touchPause" class="touch-btn">⏸</button>
@@ -365,7 +378,21 @@ const POWERUPS = {
   GROW:   { label: '💎 Grow',    badge: 'grow',    duration: 0,    color: '#ff00cc' }, // instant
   SHRINK: { label: '✂ Shrink',  badge: 'shrink',  duration: 0,    color: '#66ff66' }, // instant
   SHIELD: { label: '🛡 Shield',  badge: 'shield',  duration: 6000, color: '#ffcc00' },
+  GHOST:  { label: '👻 Ghost',   badge: 'ghost',   duration: 6000, color: '#aa66ff' },
+  MAGNET: { label: '🧲 Magnet',  badge: 'magnet',  duration: 6000, color: '#ff66aa' },
 };
+
+// Visual themes (persisted in mg_snake_theme)
+const THEMES = [
+  { name: 'Neon', bg: '#0d0d1a', grid: 'rgba(255,255,255,0.03)', head: '#00ffff', headGlow: '#00ffff', bodyStart: [0, 255, 100], bodyEnd: [0, 80, 255], food: '#ff3344', foodGlow: 'rgba(255,50,50,0.6)', eye: '#ffffff', pupil: '#111111' },
+  { name: 'Matrix', bg: '#050c06', grid: 'rgba(102,255,136,0.07)', head: '#99ffaa', headGlow: '#66ff88', bodyStart: [102, 255, 136], bodyEnd: [20, 120, 50], food: '#ffcc00', foodGlow: 'rgba(255,204,0,0.6)', eye: '#eaffea', pupil: '#052b0c' },
+  { name: 'Magma', bg: '#120806', grid: 'rgba(255,136,0,0.08)', head: '#ffcc00', headGlow: '#ff6600', bodyStart: [255, 170, 0], bodyEnd: [170, 20, 70], food: '#00ffff', foodGlow: 'rgba(0,255,255,0.6)', eye: '#ffffff', pupil: '#1a0505' },
+];
+let themeIndex = 0;
+try {
+  const savedTheme = parseInt(localStorage.getItem('mg_snake_theme') || '0', 10);
+  if (savedTheme >= 0 && savedTheme < THEMES.length) themeIndex = savedTheme;
+} catch (e) { /* storage unavailable */ }
 
 // ─── DOM refs ───────────────────────────────────────────────────────────────
 const canvas = document.getElementById('canvas');
@@ -380,6 +407,7 @@ const highScoreDisplay = document.getElementById('highScoreDisplay');
 const startOverlay = document.getElementById('startOverlay');
 const gameOverOverlay = document.getElementById('gameOverOverlay');
 const powerupIndicator = document.getElementById('powerupIndicator');
+const themeBtn = document.getElementById('themeBtn');
 
 // ─── Game State ─────────────────────────────────────────────────────────────
 let snake = [];
@@ -389,8 +417,11 @@ let activePowerups = {};  // { SPEED: remaining_ms, ... }
 let dir = 'RIGHT';
 let nextDir = 'RIGHT';
 let score = 0;
-let highScore = parseInt(localStorage.getItem('mg_snake_high') || localStorage.getItem('neon_snake_high') || '0', 10);
-if (highScore > 0 && !localStorage.getItem('mg_snake_high') && localStorage.getItem('neon_snake_high')) localStorage.setItem('mg_snake_high', String(highScore)); // migrate legacy key
+let highScore = 0;
+try {
+  highScore = parseInt(localStorage.getItem('mg_snake_high') || localStorage.getItem('neon_snake_high') || '0', 10);
+  if (highScore > 0 && !localStorage.getItem('mg_snake_high') && localStorage.getItem('neon_snake_high')) localStorage.setItem('mg_snake_high', String(highScore)); // migrate legacy key
+} catch (e) { /* storage unavailable */ }
 let level = 1;
 let gameRunning = false;
 let gamePaused = false;
@@ -431,6 +462,17 @@ function sfx(type) {
 
 // ─── Init ───────────────────────────────────────────────────────────────────
 highDisplay.textContent = highScore;
+function updateThemeBtn() {
+  themeBtn.textContent = `🎨 Theme: ${THEMES[themeIndex].name}`;
+}
+updateThemeBtn();
+themeBtn.addEventListener('click', () => {
+  themeIndex = (themeIndex + 1) % THEMES.length;
+  try { localStorage.setItem('mg_snake_theme', String(themeIndex)); } catch (e) { /* storage unavailable */ }
+  updateThemeBtn();
+  sfx('move');
+  draw();
+});
 
 function resetGame() {
   const mid = Math.floor(GRID_SIZE / 2);
@@ -485,8 +527,27 @@ function spawnPowerup() {
 }
 
 // ─── Tick Logic ─────────────────────────────────────────────────────────────
+function moveFoodTowardHead(avoid) {
+  if (!food || !snake.length) return;
+  const head = snake[0];
+  let dx = head.x - food.x, dy = head.y - food.y;
+  if (dx > GRID_SIZE / 2) dx -= GRID_SIZE; else if (dx < -GRID_SIZE / 2) dx += GRID_SIZE;
+  if (dy > GRID_SIZE / 2) dy -= GRID_SIZE; else if (dy < -GRID_SIZE / 2) dy += GRID_SIZE;
+  let sx = 0, sy = 0;
+  if (Math.abs(dx) >= Math.abs(dy) && dx !== 0) sx = Math.sign(dx);
+  else if (dy !== 0) sy = Math.sign(dy);
+  if (!sx && !sy) return;
+  const nx = (food.x + sx + GRID_SIZE) % GRID_SIZE;
+  const ny = (food.y + sy + GRID_SIZE) % GRID_SIZE;
+  if (snake.some(s => s.x === nx && s.y === ny)) return;
+  if (avoid && avoid.x === nx && avoid.y === ny) return;
+  if (powerup && powerup.x === nx && powerup.y === ny) return;
+  food = { x: nx, y: ny };
+}
+
 function tick() {
   if (!gameRunning || gamePaused) return;
+  frameCount++;
 
   dir = nextDir;
   const head = snake[0];
@@ -500,10 +561,13 @@ function tick() {
   if (newHead.y < 0) newHead.y = GRID_SIZE - 1;
   if (newHead.y >= GRID_SIZE) newHead.y = 0;
 
-  // Self-collision (unless shielded)
+  // Self-collision (unless ghost passes through or shield absorbs it)
+  const hasGhost = activePowerups.GHOST && activePowerups.GHOST > 0;
   const hasShield = activePowerups.SHIELD && activePowerups.SHIELD > 0;
   if (snake.some(s => s.x === newHead.x && s.y === newHead.y)) {
-    if (hasShield) {
+    if (hasGhost) {
+      // Ghost lets the snake pass through its own body
+    } else if (hasShield) {
       // Shield absorbs it — remove shield, don't die
       delete activePowerups.SHIELD;
       updatePowerupUI();
@@ -534,6 +598,11 @@ function tick() {
   if (powerup && newHead.x === powerup.x && newHead.y === powerup.y) {
     applyPowerup(powerup.type);
     powerup = null;
+  }
+
+  // Magnet pulls food one cell toward the head periodically
+  if (activePowerups.MAGNET && activePowerups.MAGNET > 0 && frameCount % 5 === 0) {
+    moveFoodTowardHead(newHead);
   }
 
   // Move snake
@@ -603,6 +672,12 @@ function applyPowerup(type) {
     case 'SHIELD':
       activePowerups.SHIELD = def.duration;
       break;
+    case 'GHOST':
+      activePowerups.GHOST = def.duration;
+      break;
+    case 'MAGNET':
+      activePowerups.MAGNET = def.duration;
+      break;
   }
   updatePowerupUI();
   updateSpeedDisplay();
@@ -653,14 +728,15 @@ function gameOver() {
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 function draw() {
+  const th = THEMES[themeIndex];
   ctx.clearRect(0, 0, 500, 500);
 
   // Grid background
-  ctx.fillStyle = '#0d0d1a';
+  ctx.fillStyle = th.bg;
   ctx.fillRect(0, 0, 500, 500);
 
   // Subtle grid lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.strokeStyle = th.grid;
   ctx.lineWidth = 0.5;
   for (let i = 0; i <= GRID_SIZE; i++) {
     const p = i * CELL_SIZE;
@@ -676,14 +752,14 @@ function draw() {
 
     // Glow
     const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, r * 2.5);
-    grad.addColorStop(0, 'rgba(255, 50, 50, 0.6)');
-    grad.addColorStop(1, 'rgba(255, 50, 50, 0)');
+    grad.addColorStop(0, th.foodGlow);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(fx, fy, r * 2.5, 0, Math.PI * 2); ctx.fill();
 
     // Core
-    ctx.fillStyle = '#ff3344';
-    ctx.shadowColor = '#ff3344';
+    ctx.fillStyle = th.food;
+    ctx.shadowColor = th.food;
     ctx.shadowBlur = 12;
     ctx.beginPath(); ctx.arc(fx, fy, r, 0, Math.PI * 2); ctx.fill();
     ctx.shadowBlur = 0;
@@ -722,6 +798,9 @@ function draw() {
   const hasShield = activePowerups.SHIELD && activePowerups.SHIELD > 0;
   const hasSpeed = activePowerups.SPEED && activePowerups.SPEED > 0;
   const hasSlow = activePowerups.SLOW && activePowerups.SLOW > 0;
+  const hasGhost = activePowerups.GHOST && activePowerups.GHOST > 0;
+  const hasMagnet = activePowerups.MAGNET && activePowerups.MAGNET > 0;
+  if (hasGhost) ctx.globalAlpha = 0.55;
 
   for (let i = snake.length - 1; i >= 0; i--) {
     const seg = snake[i];
@@ -730,16 +809,16 @@ function draw() {
     const pad = 1;
     const isHead = (i === 0);
 
-    // Color: head is cyan, body gradient from green to blue
+    // Color: head uses theme head color, body gradient from theme start to end
     let fillColor, glowColor;
     if (isHead) {
-      fillColor = '#00ffff';
-      glowColor = '#00ffff';
+      fillColor = th.head;
+      glowColor = th.headGlow;
     } else {
       const t = i / snake.length;
-      const r = Math.round(0 + t * 0);
-      const g = Math.round(255 - t * 180);
-      const b = Math.round(100 + t * 155);
+      const r = Math.round(th.bodyStart[0] + (th.bodyEnd[0] - th.bodyStart[0]) * t);
+      const g = Math.round(th.bodyStart[1] + (th.bodyEnd[1] - th.bodyStart[1]) * t);
+      const b = Math.round(th.bodyStart[2] + (th.bodyEnd[2] - th.bodyStart[2]) * t);
       fillColor = `rgb(${r},${g},${b})`;
       glowColor = `rgb(${r},${g},${b})`;
     }
@@ -747,6 +826,8 @@ function draw() {
     // Powerup tint on head
     if (isHead) {
       if (hasShield) { fillColor = '#ffcc00'; glowColor = '#ffcc00'; }
+      else if (hasGhost) { fillColor = '#aa66ff'; glowColor = '#aa66ff'; }
+      else if (hasMagnet) { fillColor = '#ff66aa'; glowColor = '#ff66aa'; }
       else if (hasSpeed) { fillColor = '#ff4400'; glowColor = '#ff4400'; }
       else if (hasSlow) { fillColor = '#4488ff'; glowColor = '#4488ff'; }
     }
@@ -784,7 +865,7 @@ function draw() {
     // Eyes on head
     if (isHead) {
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = th.eye;
       let ex1, ey1, ex2, ey2;
       const off = 5;
       const eyeR = 3;
@@ -804,11 +885,12 @@ function draw() {
       ctx.beginPath(); ctx.arc(ex1, ey1, eyeR, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(ex2, ey2, eyeR, 0, Math.PI * 2); ctx.fill();
       // Pupils
-      ctx.fillStyle = '#111';
+      ctx.fillStyle = th.pupil;
       ctx.beginPath(); ctx.arc(ex1, ey1, 1.5, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(ex2, ey2, 1.5, 0, Math.PI * 2); ctx.fill();
     }
   }
+  ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
 }
 
@@ -822,11 +904,13 @@ function gameLoop() {
 }
 
 function startGame() {
+  if (gameLoopId) { clearTimeout(gameLoopId); gameLoopId = null; }
   resetGame();
   startOverlay.classList.remove('active');
   gameOverOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
+  autoPaused = false;
   draw();
   gameLoop();
 }
@@ -845,9 +929,6 @@ document.addEventListener('keydown', (e) => {
     if (!gameRunning) return;
     autoPaused = false;
     gamePaused = !gamePaused;
-    if (!gamePaused) {
-      gameLoop();
-    }
     return;
   }
 
@@ -877,7 +958,6 @@ document.addEventListener('visibilitychange', () => {
   } else if (autoPaused) {
     autoPaused = false;
     gamePaused = false;
-    gameLoop();
   }
 });
 
@@ -898,7 +978,6 @@ touchAction('touchPause', () => {
   if (!gameRunning) return;
   autoPaused = false;
   gamePaused = !gamePaused;
-  if (!gamePaused) gameLoop();
 });
 
 // ─── Initial draw ───────────────────────────────────────────────────────────

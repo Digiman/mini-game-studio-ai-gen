@@ -30,7 +30,9 @@
     text-transform: uppercase; letter-spacing: 0.5px; transition: transform 0.1s, box-shadow 0.2s;
   }
   .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .btn-new { background: #ff8800; color: #0a0a12; }
+  .btn-undo { background: #00aacc; color: #0a0a12; }
   .btn-mode { background: #6600ff; color: #fff; }
   .diff-label { font-size: 0.7rem; color: #888; font-weight: 600; display: inline-flex; align-items: center; }
   .diff-select {
@@ -77,6 +79,7 @@
   </div>
   <div class="controls">
     <button class="btn btn-new" id="newBtn">🔄 New Game</button>
+    <button class="btn btn-undo" id="undoBtn" disabled>↩ Undo</button>
     <button class="btn btn-mode" id="modeBtn">🤖 vs AI</button>
     <label class="diff-label" for="diffSelect">AI</label>
     <select id="diffSelect" class="diff-select" aria-label="AI difficulty">
@@ -85,7 +88,7 @@
       <option value="4" selected>🔥 Hard</option>
     </select>
   </div>
-  <div class="key-hint"><kbd>1</kbd>-<kbd>7</kbd> drop in column · <kbd>R</kbd> restart</div>
+  <div class="key-hint"><kbd>1</kbd>-<kbd>7</kbd> drop in column · <kbd>U</kbd> undo · <kbd>R</kbd> restart</div>
 </div>
 <script>
 const canvas = document.getElementById('canvas');
@@ -99,8 +102,35 @@ const resultOverlay = document.getElementById('resultOverlay');
 const resultTitle = document.getElementById('resultTitle');
 const playAgainBtn = document.getElementById('playAgainBtn');
 const newBtn = document.getElementById('newBtn');
+const undoBtn = document.getElementById('undoBtn');
 const modeBtn = document.getElementById('modeBtn');
 const diffSelect = document.getElementById('diffSelect');
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
 
 let board = Array.from({length: ROWS}, () => Array(COLS).fill(0));
 let turn = 1; // 1=player, 2=AI
@@ -109,26 +139,80 @@ let gameOver = false;
 let vsAI = true;
 let animating = false;
 let aiDepth = 4; // controlled by the difficulty selector
+let lastMove = null; // { row, col, player }
+let history = []; // snapshots to restore on undo
+let aiTimer = null;
+let overlayTimer = null;
+
+function updateTurnDisplay() {
+  turnDisplay.textContent = turn === 1 ? 'Player (🔴)' : vsAI ? 'AI (🟡)' : 'Player 2 (🟡)';
+}
+function updateUndoUI() {
+  undoBtn.disabled = history.length === 0;
+}
+function clearPendingTimers() {
+  if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+  if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; }
+  animating = false;
+}
 
 function resetGame() {
+  clearPendingTimers();
   board = Array.from({length: ROWS}, () => Array(COLS).fill(0));
   turn = 1; moves = 0; gameOver = false; animating = false;
+  lastMove = null;
+  history = [];
   turnDisplay.textContent = `Player (🔴)`;
   movesDisplay.textContent = '0';
   resultOverlay.classList.remove('active');
+  updateUndoUI();
   draw();
+}
+
+function undoMove() {
+  if (!history.length) return;
+  clearPendingTimers();
+  const snap = history.pop();
+  board = snap.board.map(row => row.slice());
+  turn = snap.turn;
+  moves = snap.moves;
+  lastMove = snap.lastMove;
+  gameOver = false;
+  resultOverlay.classList.remove('active');
+  movesDisplay.textContent = moves;
+  updateTurnDisplay();
+  updateUndoUI();
+  sfx('move');
+  draw();
+}
+
+function pushSnapshot(state) {
+  history.push(state);
+  if (history.length > 60) history.shift();
 }
 
 function dropPiece(col) {
   if (gameOver || animating) return;
-  if (board[0][col] !== 0) return;
+  if (board[0][col] !== 0) { sfx('hit'); return; }
   // Find row
   let row = ROWS - 1;
   while (row >= 0 && board[row][col] !== 0) row--;
   if (row < 0) return;
+  // Save a snapshot before human moves (and before every 2P move). In vs-AI mode
+  // the AI move is not snapshotted separately, so one Undo reverts the whole pair.
+  if (!vsAI || turn === 1) {
+    pushSnapshot({
+      board: board.map(r => r.slice()),
+      turn, moves,
+      lastMove: lastMove ? { ...lastMove } : null,
+    });
+  }
   board[row][col] = turn;
+  lastMove = { row, col, player: turn };
   moves++;
   movesDisplay.textContent = moves;
+  sfx('move');
+  updateUndoUI();
   draw();
 
   if (checkWin(row, col, turn)) {
@@ -136,26 +220,29 @@ function dropPiece(col) {
     if (turn === 1) {
       resultTitle.textContent = '🎉 You Win!';
       resultTitle.className = 'win-title';
+      sfx('win');
     } else {
       resultTitle.textContent = '🤖 AI Wins!';
       resultTitle.className = 'lose-title';
+      sfx('lose');
     }
-    setTimeout(() => resultOverlay.classList.add('active'), 500);
+    overlayTimer = setTimeout(() => { resultOverlay.classList.add('active'); overlayTimer = null; }, 500);
     return;
   }
   if (moves === 42) {
     gameOver = true;
     resultTitle.textContent = "🤝 It's a Draw!";
     resultTitle.className = 'draw-title';
-    setTimeout(() => resultOverlay.classList.add('active'), 500);
+    sfx('clear');
+    overlayTimer = setTimeout(() => { resultOverlay.classList.add('active'); overlayTimer = null; }, 500);
     return;
   }
 
   turn = turn === 1 ? 2 : 1;
-  turnDisplay.textContent = turn === 1 ? 'Player (🔴)' : vsAI ? 'AI (🟡)' : 'Player 2 (🟡)';
+  updateTurnDisplay();
   if (vsAI && turn === 2) {
     animating = true;
-    setTimeout(() => { animating = false; aiMove(); }, 300);
+    aiTimer = setTimeout(() => { aiTimer = null; animating = false; aiMove(); }, 300);
   }
 }
 
@@ -277,6 +364,19 @@ function draw() {
       ctx.shadowBlur = 0;
     }
   }
+
+  // Last-move highlight
+  if (lastMove && board[lastMove.row][lastMove.col] === lastMove.player) {
+    const x = lastMove.col * CELL_W + 10 + 20;
+    const y = lastMove.row * CELL_H + 10 + 20;
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 canvas.addEventListener('click', (e) => {
@@ -290,10 +390,12 @@ canvas.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   const n = parseInt(e.key);
   if (n >= 1 && n <= 7 && (turn === 1 || (!vsAI && turn === 2))) { dropPiece(n - 1); }
+  if (e.key === 'u' || e.key === 'U') { e.preventDefault(); undoMove(); }
   if (e.key === 'r' || e.key === 'R') resetGame();
 });
 
 newBtn.addEventListener('click', resetGame);
+undoBtn.addEventListener('click', undoMove);
 playAgainBtn.addEventListener('click', resetGame);
 modeBtn.addEventListener('click', () => {
   vsAI = !vsAI;

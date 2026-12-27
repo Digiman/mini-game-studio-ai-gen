@@ -270,6 +270,9 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 - **Animated Drops** — Discs fall into the grid
 - **AI Difficulty** — Easy / Medium / Hard selector (1 / 2 / 4-ply search)
 - **Keyboard Support** — Drop by column number
+- **Sound Effects** — inline \`sfx()\` helper for drops, wins/losses, draws, and undo
+- **Last-Move Highlight** — a white ring marks the most recent disc
+- **Undo** — revert the last move; in vs-AI mode Undo reverts both the AI reply and your move (cancels a pending AI move too), in 2-player mode it reverts one ply
 
 ## Controls
 
@@ -277,13 +280,15 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 |---|---|
 | **Click column** | Drop disc |
 | **1–7** | Drop in column 1–7 |
+| **U** | Undo last move |
 | **R** | Restart game |
 
 | Button | Action |
 |---|---|
+| **🔄 New Game** | Restart |
+| **↩ Undo** | Undo last move |
 | **🤖 vs AI / 👥 2 Players** | Toggle mode |
 | **AI difficulty select** | Choose Easy / Medium / Hard (enables vs AI mode) |
-| **🔄 New Game** | Restart |
 
 ## AI Details
 
@@ -296,7 +301,14 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 
 \`\`\`
 games/connect-four.html
-\`\`\``,
+\`\`\`
+
+## Possible Enhancements
+
+- Winning-line animation and disc drop physics
+- Online / local score tracking
+- Optional move timer
+- Column hover preview for mouse/touch`,
   'landscape-generator': `# 🏔️ Procedural Landscape Generator
 
 A single-file HTML/JS app that generates unique pixel-art landscapes using layered value noise, with a seed-based system for saving and sharing your favorites.
@@ -465,10 +477,12 @@ A single-file HTML/JS card-flip matching game with timer, move counter, and conf
 ## Features
 
 - **Flip & Match** — Click cards to reveal emoji, match pairs to clear the board
-- **3 Grid Sizes** — 4×4 (8 pairs), 5×5 (12 pairs), 6×6 (18 pairs)
+- **3 Grid Sizes** — 4×4 (8 pairs), 6×6 (18 pairs), 8×8 (32 pairs)
 - **Timer** — Tracks your completion time
 - **Move Counter** — Counts every flip attempt
-- **Win Celebration** — Overlay with final stats when all pairs are matched
+- **Best Time per Size** — Fastest completion per grid size saved in \`localStorage\` (\`mg_memory_match_best_4\`, \`mg_memory_match_best_6\`, \`mg_memory_match_best_8\`) and shown in the HUD / win overlay
+- **Win Celebration** — Overlay with final stats and new-best indicator when all pairs are matched
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (flip, match, mismatch, win)
 - **Animations** — Smooth card flips and matched-pair glow effects
 
 ## Controls
@@ -477,46 +491,70 @@ A single-file HTML/JS card-flip matching game with timer, move counter, and conf
 |---|---|
 | **Click card** | Flip it to reveal the emoji |
 | **🔄 New Game** | Restart with same grid size |
-| **4×4 / 5×5 / 6×6** | Cycle through grid sizes |
+| **4×4 / 6×6 / 8×8** | Cycle through grid sizes |
 
 ## Tech
 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM elements with CSS transitions
 - **Dependencies**: None
+- **Storage**: \`localStorage\` (\`mg_memory_match_best_4\`, \`mg_memory_match_best_6\`, \`mg_memory_match_best_8\`)
 
 ## File
 
 \`\`\`
 games/memory-match.html
-\`\`\``,
+\`\`\`
+
+## Possible Enhancements
+
+- Additional card back themes / emoji packs
+- Daily seeded board
+- Best-moves tracking alongside best time`,
   'minesweeper': `# 💣 Minesweeper
 
 Classic minesweeper with flood-fill reveal, flagging, and 3 difficulty levels.
 
 ## Features
 
-- **Flood-Fill** — Clicking an empty cell reveals all connected empty cells
+- **Flood-Fill** — Clicking an empty cell reveals all connected empty cells (flagged cells are never auto-revealed by flood-fill)
 - **Flagging** — Right-click to flag suspected mines
+- **Chord Clicking** — Click a revealed number whose adjacent flag count matches it to reveal all remaining unflagged neighbors
 - **3 Sizes** — 9×9 (10 mines), 12×12 (20 mines), 16×16 (40 mines)
 - **Timer** — Tracks your completion time
+- **Best Time per Size** — Fastest win per board size in \`localStorage\` (\`mg_minesweeper_best_9\`, \`mg_minesweeper_best_12\`, \`mg_minesweeper_best_16\`) shown in the HUD and win overlay
 - **First-Click Safety** — The first click is always safe (mines placed after)
-- **Win/Lose Overlays** — Clear visual feedback
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (reveal, flag, chord, win, lose)
+- **Win/Lose Overlays** — Clear visual feedback with new-best indicator
 
 ## Controls
 
 | Action | Result |
 |---|---|
-| **Left-click** | Reveal cell |
+| **Left-click** | Reveal cell (or chord on a revealed number) |
 | **Right-click** | Place/remove flag |
 | **🔄 New Game** | Restart |
 | **9×9 / 12×12 / 16×16** | Cycle difficulty |
+
+## Tech
+
+- **Language**: Vanilla JavaScript (ES6)
+- **Rendering**: DOM grid
+- **Dependencies**: None — single self-contained HTML file
+- **Storage**: \`localStorage\` (\`mg_minesweeper_best_9\`, \`mg_minesweeper_best_12\`, \`mg_minesweeper_best_16\`)
 
 ## File
 
 \`\`\`
 games/minesweeper.html
-\`\`\``,
+\`\`\`
+
+## Possible Enhancements
+
+- No-guess mode
+- Custom board size / mine count
+- Best-moves or efficiency stats
+- Long-press flagging for touch devices`,
   'particle-sandbox': `# ✦ Particle Sandbox
 
 A single-file HTML/JS physics playground where you can spawn, fling, and watch particles interact with gravity, wind, collisions, and bouncing. Click and drag to create particles — tweak every parameter in real time.
@@ -825,11 +863,18 @@ Two classic arcade games in one HTML file. Break bricks or play Pong against an 
 ## Features
 
 - **Dual Mode** — Switch between Breakout and Pong
-- **Breakout** — 5 rows of bricks, progressive difficulty, lives system
-- **Pong** — AI opponent paddle with ball tracking, score tracking
-- **Score & High Score** — Persistent high score via localStorage
+- **Breakout Levels & Patterns** — 5 rotating brick layouts (Classic, Checker, Fortress, Diamond, Stripes) with a Level HUD; clearing a board advances to the next pattern and awards +50 points
+- **Breakout Power-Ups** — destroyed bricks can drop falling capsules caught with the paddle:
+  - **W** — wide paddle (160px) for 10 seconds
+  - **S** — permanently slows the ball slightly (minimum speed 4)
+  - **+** — grants an extra life (up to 5)
+- **Pong AI Difficulty** — Easy / Medium / Hard tracking via the AI button, persisted in \`mg_pong_breakout_ai\`
+- **Pong** — AI opponent paddle with configurable ball tracking, score tracking
+- **Score & High Score** — Persistent high score via localStorage (\`mg_pong_breakout_high\`; legacy \`pong_high\` migrated once)
 - **Ball Physics** — Angle reflection based on paddle hit position, speed ramping
 - **Lives** — 3 lives in Breakout mode
+- **Sound Effects** — inline \`sfx()\` helper for paddle hits, brick hits, level clear, power-ups, and game over
+- **Touch Controls** — on-screen left/launch/right buttons (launch works in both Breakout and Pong)
 
 ## Controls
 
@@ -841,12 +886,20 @@ Two classic arcade games in one HTML file. Break bricks or play Pong against an 
 | Button | Action |
 |---|---|
 | **🔄 Breakout / Pong** | Switch game mode |
+| **🤖 AI: Easy/Medium/Hard** | Cycle Pong AI difficulty |
 
 ## File
 
 \`\`\`
 games/pong-breakout.html
-\`\`\``,
+\`\`\`
+
+## Possible Enhancements
+
+- Multi-ball power-up
+- More brick layouts and moving bricks
+- Pong power-ups / tournament scoring
+- Local leaderboard`,
   'reaction-test': `# 🔮 Reaction Time Test
 
 Test your reflexes across 3 modes: Aim Trainer, Sequence Recall, and Moving Target (Chaser). Tracks your best times per mode in \`localStorage\`.
@@ -916,16 +969,20 @@ A single-file HTML/JS retro snake game with neon visuals, power-ups, progressive
 ## Features
 
 - **Classic Snake Mechanics** — 20×20 grid with wall wrapping
-- **5 Power-Up Types**
+- **7 Power-Up Types**
   - ⚡ **Speed** — Snake moves 40% faster (5s duration)
   - ❄ **Slow** — Snake moves 50% slower (5s duration)
   - 💎 **Grow** — Instantly grows by 3 segments (+15 pts)
   - ✂ **Shrink** — Cuts snake back to 3 segments
   - 🛡 **Shield** — Absorbs one self-collision (6s duration)
+  - 👻 **Ghost** — Pass through your own body for 6s
+  - 🧲 **Magnet** — Pulls the food one cell toward the head every 5 ticks for 6s
 - **Speed Ramping** — Base speed increases by 8ms per level (level up every 50 points, minimum 50ms)
-- **Neon Visuals** — Cyan head, gradient body, glow effects, animated title
-- **High Score** — Saved to \`localStorage\` across sessions
-- **Pause Support** — Press Space or Esc to pause/resume
+- **Visual Themes** — Neon / Matrix / Magma canvas palettes via the Theme button, persisted in \`mg_snake_theme\`
+- **Neon Visuals** — Theme-colored head/body, glow effects, animated title
+- **High Score** — Saved to \`localStorage\` (\`mg_snake_high\`; legacy \`neon_snake_high\` migrated once)
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
+- **Pause Support** — Press Space or Esc to pause/resume (single timer loop; auto-pauses on tab hide)
 
 ## Controls
 
@@ -934,6 +991,7 @@ A single-file HTML/JS retro snake game with neon visuals, power-ups, progressive
 | **↑ ↓ ← →** or **W A S D** | Steer the snake |
 | **Space** or **Esc** | Pause / Resume |
 | Touch d-pad | Steer the snake |
+| 🎨 Theme button | Cycle Neon → Matrix → Magma |
 
 ## Power-Ups
 
@@ -946,6 +1004,8 @@ Power-ups appear randomly on the field (2% chance per tick, only when none prese
 | Grow | 🟣 Pink | \`💎 Grow\` | Adds 3 segments instantly |
 | Shrink | 🟢 Green | \`✂ Shrink\` | Trims to 3 segments |
 | Shield | 🟡 Yellow | \`🛡 Shield\` | Blocks one collision |
+| Ghost | 🟣 Purple | \`👻 Ghost\` | Pass through own body |
+| Magnet | 🌸 Pink | \`🧲 Magnet\` | Pulls food toward the head |
 
 Active power-ups are shown as badges below the HUD with remaining time.
 
@@ -960,7 +1020,7 @@ Active power-ups are shown as badges below the HUD with remaining time.
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for high scores
+- **Storage**: \`localStorage\` (\`mg_snake_high\`, \`mg_snake_theme\`; legacy \`neon_snake_high\` read once and migrated)
 
 ## File
 
@@ -970,8 +1030,9 @@ games/snake.html
 
 ## Possible Enhancements
 
-- More power-up types (ghost, magnet, bomb)
-- Different visual themes
+- Bomb / food-multiplier power-up
+- More visual themes
+- Obstacles / maze walls
 - Multiplayer on same keyboard`,
   'sokoban': `# 🧩 Sokoban
 
@@ -1082,11 +1143,14 @@ A single-file HTML/JS Sudoku game with a built-in puzzle generator (solver + sym
 - **4 Difficulties** — Easy / Medium / Hard / Expert, each with more blank cells
 - **Built-in Generator** — solves a random grid, then removes cells symmetrically while guaranteeing a unique solution
 - **Notes / Pencil Marks** — toggle notes mode to jot down candidate numbers in a cell
+- **Auto Notes** — fills every empty cell's notes with valid candidates (history is undoable as one batch; enables notes mode)
+- **Copy / Paste Puzzle** — export the current puzzle+solution as an \`NS1:<difficulty>:<81-digit puzzle>:<81-digit solution>\` string to the clipboard, or paste one to load and play it
 - **Error Highlighting** — wrong entries are highlighted in red; mistakes are counted
 - **Timer** — tracks your solving time
 - **Hint** — reveals the correct value for the selected cell
-- **Undo** — step back through placements, erasures, and hints
+- **Undo** — step back through placements, erasures, hints, and Auto Notes batches
 - **Keyboard + Number Pad** — place numbers with keys 1–9 or on-screen buttons
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (select, place, error, erase, hint, win)
 - **Persistent Best Times** — saved per difficulty in \`localStorage\`
 
 ## Controls
@@ -1097,9 +1161,10 @@ A single-file HTML/JS Sudoku game with a built-in puzzle generator (solver + sym
 | **Del / Backspace** | Erase selected cell |
 | **↑ ↓ ← →** | Move selection |
 | **N** | Toggle notes mode |
+| **A** | Auto Notes (fill candidates) |
 | **H** | Reveal hint for selected cell |
 | **Z** | Undo last action |
-| **On-screen** | Number pad + Undo / Notes / Hint / Erase buttons |
+| **On-screen** | Number pad + Undo / Notes / Hint / Erase / Auto Notes / Copy / Paste |
 
 ## Scoring
 
@@ -1120,10 +1185,10 @@ games/sudoku.html
 
 ## Possible Enhancements
 
-- Auto-candidate highlighting (naked singles)
 - "Guess" branching mode with conflict detection
-- Board export/import via string
 - Shift+number to place a note directly
+- Custom color themes for givens/errors
+- Mistake limit mode / hardcore scoring
 `,
   'tetris': `# ⧫ Neon Tetris
 

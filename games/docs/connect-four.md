@@ -11,6 +11,9 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 - **Animated Drops** — Discs fall into the grid
 - **AI Difficulty** — Easy / Medium / Hard selector (1 / 2 / 4-ply search)
 - **Keyboard Support** — Drop by column number
+- **Sound Effects** — inline `sfx()` helper for drops, wins/losses, draws, and undo
+- **Last-Move Highlight** — a white ring marks the most recent disc
+- **Undo** — revert the last move; in vs-AI mode Undo reverts both the AI reply and your move (cancels a pending AI move too), in 2-player mode it reverts one ply
 
 ## Controls
 
@@ -18,13 +21,15 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 |---|---|
 | **Click column** | Drop disc |
 | **1–7** | Drop in column 1–7 |
+| **U** | Undo last move |
 | **R** | Restart game |
 
 | Button | Action |
 |---|---|
+| **🔄 New Game** | Restart |
+| **↩ Undo** | Undo last move |
 | **🤖 vs AI / 👥 2 Players** | Toggle mode |
 | **AI difficulty select** | Choose Easy / Medium / Hard (enables vs AI mode) |
-| **🔄 New Game** | Restart |
 
 ## AI Details
 
@@ -38,3 +43,10 @@ Drop four discs in a row to win. Play against a Minimax AI opponent or locally w
 ```
 games/connect-four.html
 ```
+
+## Possible Enhancements
+
+- Winning-line animation and disc drop physics
+- Online / local score tracking
+- Optional move timer
+- Column hover preview for mouse/touch
