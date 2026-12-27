@@ -616,6 +616,8 @@ canvas.addEventListener('mousedown', (e) => {
 canvas.addEventListener('mousemove', (e) => {
   if (!isDragging) return;
   const pos = getCanvasPos(e);
+  // Ignore sub-5px jitter so micro-drags don't pan or push near-duplicate history.
+  if (!dragMoved && Math.hypot(pos.x - dragStartX, pos.y - dragStartY) < 5) return;
   const dx = (pos.x - dragStartX) / W;
   const dy = (pos.y - dragStartY) / H;
   const spanR = dragViewMaxR - dragViewMinR;
@@ -685,6 +687,7 @@ canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
   if (e.touches.length === 1 && isDragging) {
     const pos = getCanvasPos(e);
+    if (!touchMoved && Math.hypot(pos.x - dragStartX, pos.y - dragStartY) < 5) return;
     const dx = (pos.x - dragStartX) / W;
     const dy = (pos.y - dragStartY) / H;
     const spanR = dragViewMaxR - dragViewMinR;
@@ -735,12 +738,13 @@ canvas.addEventListener('touchend', (e) => {
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
   if (key === 'r') resetView();
   else if (key === 'p') cyclePalette();
   else if (key === 'j') toggleJulia();
-  else if (key === 'b' || key === 'arrowleft') historyStep(-1);
-  else if (key === 'f' || key === 'arrowright') historyStep(1);
+  else if (key === 'b' || key === 'arrowleft') { e.preventDefault(); historyStep(-1); }
+  else if (key === 'f' || key === 'arrowright') { e.preventDefault(); historyStep(1); }
   else if (key === '=' || key === '+') { zoomInBtn.click(); e.preventDefault(); }
   else if (key === '-') { zoomOutBtn.click(); e.preventDefault(); }
 });

@@ -6,7 +6,7 @@
 // Usage: node scripts/screenshots.mjs [game1 game2 ...]
 //   (no args = capture all games registered in GAMES below)
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -32,6 +32,8 @@ const clickCanvas = (fx, fy, type = 'click') => `(() => {
 })()`;
 
 // Per-game capture viewport (defaults to 900×900 — a square matches the catalog cards).
+// pacman's shipped screenshot is a hand-supplied 1280×720 shot; this viewport
+// matches the desktop layout if it is regenerated with `screenshots.mjs pacman`.
 const VIEWPORTS = {
   pacman: [1280, 800],
 };
@@ -408,6 +410,13 @@ async function captureGame(name) {
     chrome.kill();
   }
 }
+
+// Warn if the GAMES map drifts from the games directory (missing or stale entries).
+const gameFiles = readdirSync(join(ROOT, 'games')).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5));
+const missingRegistered = gameFiles.filter(g => !(g in GAMES));
+const staleRegistered = Object.keys(GAMES).filter(g => !gameFiles.includes(g));
+if (missingRegistered.length) console.warn(`[screenshots] not registered in GAMES: ${missingRegistered.join(', ')}`);
+if (staleRegistered.length) console.warn(`[screenshots] registered but no game file: ${staleRegistered.join(', ')}`);
 
 // ─── Main ───────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);

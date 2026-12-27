@@ -655,6 +655,7 @@ canvas.addEventListener('touchend', (e) => { e.preventDefault(); mouseDown = fal
 
 // ─── Keyboard Shortcuts ─────────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.key.toLowerCase()) {
     case 'g': gravityToggle.click(); break;
     case 'w': windToggle.click(); break;

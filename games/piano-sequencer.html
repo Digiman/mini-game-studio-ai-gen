@@ -945,6 +945,7 @@ stepsSelect.addEventListener('change', () => {
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
   if (key === ' ') {
     e.preventDefault();

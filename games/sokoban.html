@@ -228,7 +228,9 @@ function bestKeyFor(idx) { return 'mg_sokoban_best_' + (idx + 1); }
 function loadBestFor(idx) {
   try {
     const v = localStorage.getItem(bestKeyFor(idx));
-    return v === null ? null : parseInt(v, 10);
+    if (v === null) return null;
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
   } catch (e) { return null; }
 }
 function updateBestDisplay() {
