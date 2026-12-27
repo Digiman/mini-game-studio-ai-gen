@@ -169,7 +169,7 @@ let animId = null;
 // Pong AI paddle
 let aiPaddle = {x:250, y:10, w:100, h:10};
 
-function initGame() {
+function resetRound() {
   score = 0; lives = 3; launched = false;
   scoreDisplay.textContent = '0'; updateLives();
   paddle.x = 250; paddle.y = 380;
@@ -184,6 +184,11 @@ function initGame() {
     bricks = [];
   }
   gameOverOverlay.classList.remove('active');
+  draw();
+}
+
+function initGame() {
+  resetRound();
   startOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
@@ -418,7 +423,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
   };
 }
 
-initGame();
+resetRound();
 </script>
 </body>
 </html>
