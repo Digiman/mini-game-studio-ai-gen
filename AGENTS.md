@@ -25,7 +25,7 @@ Static GitHub Pages site: 22 standalone games, zero dependencies, zero build ste
 
 ## Conventions
 
-- High-score localStorage keys are canonical `mg_<game>_high` (`mg_snake_high`, `mg_2048_high`, ...). Legacy keys (`neon_*_high`, `pong_high`, `asteroid_high`, `reaction_best`, `sudoku_best_*`) exist only as one-time read+migrate fallbacks — don't write them and don't introduce new variants.
+- High-score localStorage keys are canonical `mg_<game>_high` (`mg_snake_high`, `mg_2048_high`, ...). Legacy keys (`neon_*_high`, `pong_high`, `asteroid_high`, `reaction_best`, `sudoku_best_*`, `wordle_stats`) exist only as one-time read+migrate fallbacks — don't write them and don't introduce new variants. Wordle stats use `mg_wordle_stats`.
 - Real-time games pause when the tab loses focus via `visibilitychange` using `gamePaused` + `autoPaused` flags; timer-based games (Sudoku, Minesweeper, Memory Match, Reaction Test) freeze or time-shift their clocks while hidden. New real-time games should follow the same pattern.
 - Touch controls: every game is mobile-playable. Action games ship an on-screen d-pad/button cluster (`.touch-btn` ids like `touchLeft`, wired via a `touchAction('id', down, up)` helper — same pattern in snake/tetris/asteroids/pong-breakout/sokoban/tower-defense). DOM-grid games (Wordle, Sudoku, Minesweeper, Memory Match) are tap-friendly via click handlers + `touch-action: manipulation`.
 - SFX is an inline copy-pasted `sfx(type)` helper (lazy `AudioContext`, tiny oscillator synth; types: `move|score|clear|hit|lose|win`) — present in snake, tetris, asteroids, pong-breakout, sokoban, tower-defense. Never fire sounds from key-held loops; tie to discrete events.

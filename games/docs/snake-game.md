@@ -22,6 +22,7 @@ A single-file HTML/JS retro snake game with neon visuals, power-ups, progressive
 |---|---|
 | **↑ ↓ ← →** or **W A S D** | Steer the snake |
 | **Space** or **Esc** | Pause / Resume |
+| Touch d-pad | Steer the snake |
 
 ## Power-Ups
 
@@ -58,7 +59,6 @@ games/snake.html
 
 ## Possible Enhancements
 
-- Mobile touch controls (swipe gestures)
 - More power-up types (ghost, magnet, bomb)
 - Different visual themes
 - Multiplayer on same keyboard

@@ -28,14 +28,14 @@ A single-file HTML/JS Sudoku game with a built-in puzzle generator (solver + sym
 
 ## Scoring
 
-Your time is recorded on completion. The best (fastest) time is saved per difficulty under `sudoku_best_<difficulty>` and shown in the HUD.
+Your time is recorded on completion. The best (fastest) time is saved per difficulty under `mg_sudoku_best_<difficulty>` and shown in the HUD (legacy `sudoku_best_<difficulty>` keys are read once and migrated).
 
 ## Tech Stack
 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (9×9 table grid)
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: `localStorage` (`sudoku_best_easy` / `sudoku_best_medium` / `sudoku_best_hard` / `sudoku_best_expert`)
+- **Storage**: `localStorage` (`mg_sudoku_best_easy` / `mg_sudoku_best_medium` / `mg_sudoku_best_hard` / `mg_sudoku_best_expert`)
 
 ## File
 

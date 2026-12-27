@@ -91,7 +91,7 @@ games/particle-sandbox.html
 
 ## Possible Enhancements
 
-- Particle presets (fire, smoke, water, sparkles)
+- Emitter presets (fire, smoke, water, sparkles)
 - Trails / fade-out effect
 - Attraction/repulsion points (click to add attractors)
 - Brush size control

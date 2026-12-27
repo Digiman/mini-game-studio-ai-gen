@@ -213,6 +213,14 @@
     .btn, .toggle { font-size: 0.7rem; padding: 5px 10px; }
     .hud-bar { font-size: 0.7rem; }
   }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -281,7 +289,7 @@
   </div>
 
   <div class="key-hint">
-    <kbd>Click</kbd> <kbd>Drag</kbd> spawn particles · <kbd>G</kbd> gravity · <kbd>W</kbd> wind · <kbd>C</kbd> collide · <kbd>B</kbd> bounce · <kbd>1-4</kbd> presets
+    <kbd>Click</kbd> <kbd>Drag</kbd> spawn particles · <kbd>G</kbd> gravity · <kbd>W</kbd> wind · <kbd>C</kbd> collide · <kbd>B</kbd> bounce · <kbd>1-4</kbd> colors
   </div>
 </div>
 

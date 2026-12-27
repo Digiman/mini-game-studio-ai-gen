@@ -9,8 +9,8 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Daily & Random Modes** — a date-seeded daily word plus unlimited random games
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
-- **Embedded Word List** — ~700 common 5-letter words, zero dependencies
-- **Stats Tracking** — games played, win %, current & max streak saved to `localStorage`
+- **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
+- **Stats Tracking** — games played, win %, current & max streak saved to `localStorage` (`mg_wordle_stats`; legacy `wordle_stats` is migrated on first load)
 - **Guess Distribution** — bar chart of solved-in-N tries
 - **Staggered Tile Reveal** — letters flip in sequence with a pop animation
 
@@ -35,7 +35,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (grid + keyboard), no canvas required
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: `localStorage` for stats object
+- **Storage**: `localStorage` (`mg_wordle_stats`; legacy `wordle_stats` read once and migrated)
 
 ## File
 

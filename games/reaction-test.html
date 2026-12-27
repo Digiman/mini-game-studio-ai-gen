@@ -46,6 +46,14 @@
   .overlay .start-title { background: linear-gradient(90deg, #ff8800, #ffcc00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .overlay p { color: #888; font-size: 0.85rem; margin-bottom: 12px; }
   @media (max-width: 500px) { .btn { font-size: 0.65rem; padding: 5px 10px; } }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -60,9 +68,9 @@
     </div>
   </div>
   <div class="hud">
-    <div class="hud-mode"><div class="hud-value" id="modeDisplay">🎯 Aim</div></div>
-    <div class="hud-avg"><div class="hud-label">Avg</div><div class="hud-value" id="avgDisplay">—</div></div>
-    <div class="hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay">—</div></div>
+    <div class="hud-mode"><div class="hud-value" id="modeDisplay" aria-live="polite">🎯 Aim</div></div>
+    <div class="hud-avg"><div class="hud-label">Avg</div><div class="hud-value" id="avgDisplay" aria-live="polite">—</div></div>
+    <div class="hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay" aria-live="polite">—</div></div>
   </div>
   <div class="controls">
     <button class="btn btn-mode" id="modeBtn">🔄 Next Mode</button>

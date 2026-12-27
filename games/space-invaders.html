@@ -85,6 +85,14 @@
     .overlay h2 { font-size: 1.6rem; }
     .btn { padding: 6px 14px; font-size: 0.8rem; }
   }
+  :focus-visible { outline: 2px solid #00ffff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -94,10 +102,10 @@
   <p class="subtitle">Shoot · Dodge · Defend</p>
 
   <div class="hud">
-    <div class="hud-stat hud-score"><div class="hud-label">Score</div><div class="hud-value" id="scoreDisplay">0</div></div>
-    <div class="hud-stat hud-high"><div class="hud-label">High</div><div class="hud-value" id="highDisplay">0</div></div>
-    <div class="hud-stat hud-wave"><div class="hud-label">Wave</div><div class="hud-value" id="waveDisplay">1</div></div>
-    <div class="hud-stat hud-lives"><div class="hud-label">Lives</div><div class="hud-value" id="livesDisplay">3</div></div>
+    <div class="hud-stat hud-score"><div class="hud-label">Score</div><div class="hud-value" id="scoreDisplay" aria-live="polite">0</div></div>
+    <div class="hud-stat hud-high"><div class="hud-label">High</div><div class="hud-value" id="highDisplay" aria-live="polite">0</div></div>
+    <div class="hud-stat hud-wave"><div class="hud-label">Wave</div><div class="hud-value" id="waveDisplay" aria-live="polite">1</div></div>
+    <div class="hud-stat hud-lives"><div class="hud-label">Lives</div><div class="hud-value" id="livesDisplay" aria-live="polite">3</div></div>
   </div>
 
   <div class="game-wrapper">
