@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Static GitHub Pages site: 22 standalone games, zero dependencies, zero build steps, no test runner, no `package.json`. Every game is one self-contained `games/*.html` (inline CSS + JS). Games never import or share code between each other — cross-game helpers stay copy-pasted by design.
+Static GitHub Pages site: 23 standalone games, zero dependencies, zero build steps, no test runner, no `package.json`. Every game is one self-contained `games/*.html` (inline CSS + JS). Games never import or share code between each other — cross-game helpers stay copy-pasted by design.
 
 ## Commands
 
@@ -31,7 +31,7 @@ Static GitHub Pages site: 22 standalone games, zero dependencies, zero build ste
 - SFX is an inline copy-pasted `sfx(type)` helper (lazy `AudioContext`, tiny oscillator synth; types: `move|score|clear|hit|lose|win`) — present in snake, tetris, asteroids, pong-breakout, sokoban, tower-defense. Never fire sounds from key-held loops; tie to discrete events.
 - Accessibility baseline across all pages: `:focus-visible` outline, `@media (prefers-reduced-motion: reduce)` global kill-switch, and `aria-live="polite"` on score/timer displays. Keep these if you touch styling.
 - The catalog (index.html) reads each game's best via `bestFor(file)` (canonical `mg_<file>_high`; reaction-test = min of `mg_reaction_best` JSON times; sudoku = min of `mg_sudoku_best_<diff>` seconds) and stamps a 📱 Touch badge from the `TOUCH_GAMES` set — update both when adding/renaming a game.
-- Shared shell conventions per game file: dark neon theme, `.overlay.active` for start/game-over/win, HUD for score/best/level. `index.html` and `docs-viewer.html` render the same 22 entries in the same order.
+- Shared shell conventions per game file: dark neon theme, `.overlay.active` for start/game-over/win, HUD for score/best/level. `index.html` and `docs-viewer.html` render the same 23 entries in the same order.
 - Site theme (index.html + docs-viewer.html) is stored canonically in `mg_theme` (`'system'` | `'light'` | `'dark'`), applied as `body.light`; the legacy `theme` / `docs_theme` keys are read-only migration fallbacks. The switch follows OS changes live in `system` mode — keep it that way if you touch theming.
 - Wordle's word list must contain only common real 5-letter words — a scrub removed `pubic` and non-words; keep it clean when editing the list.
 

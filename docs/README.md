@@ -7,7 +7,7 @@ This folder is for project-level documentation: architecture decisions, ideas, r
 | `README.md` (this file) | Index of repo/tech docs |
 | `plans/` | Historical spec docs from when the games were authored by an AI agent (first/second/third batch suggestions) — see `plans/README.md`. **History, not current truth** — they reference old filenames and pre-migration localStorage keys (e.g. `neon_bubble_high`). |
 
-> Per-game gameplay documentation lives with the games in `games/docs/` (22 markdown files, one per game). The docs-viewer (`docs-viewer.html`) renders those plus a generated fallback copy in `embedded-docs.js`.
+> Per-game gameplay documentation lives with the games in `games/docs/` (23 markdown files, one per game). The docs-viewer (`docs-viewer.html`) renders those plus a generated fallback copy in `embedded-docs.js`.
 
 ## Notes
 

@@ -271,11 +271,11 @@
   </div>
   <h1>🎮 Mini Game Studio</h1>
   <p>A collection of single-file HTML/JS games &amp; tools</p>
-  <div class="count"><span id="totalCount" aria-live="polite">22</span> projects · no dependencies · no build</div>
+  <div class="count"><span id="totalCount" aria-live="polite">23</span> projects · no dependencies · no build</div>
 </div>
 
 <div class="filter-bar" id="filterBar">
-  <button class="filter-btn active" data-filter="all">All <span class="filter-count" id="countAll">22</span></button>
+  <button class="filter-btn active" data-filter="all">All <span class="filter-count" id="countAll">23</span></button>
   <button class="filter-btn" data-filter="arcade" style="border-color:#00ffff55;color:#00ffff;">Arcade <span class="filter-count" id="countArcade">0</span></button>
   <button class="filter-btn" data-filter="puzzle" style="border-color:#ff880055;color:#ff8800;">Puzzle <span class="filter-count" id="countPuzzle">0</span></button>
   <button class="filter-btn" data-filter="procedural" style="border-color:#ff880055;color:#ff8800;">Procedural <span class="filter-count" id="countProcedural">0</span></button>
@@ -598,11 +598,25 @@
     </div>
   </div>
 
+  <!-- ─── Neon Maze (Pac-Man) ─── -->
+  <div class="card" data-category="arcade">
+    <img class="card-image" src="screenshots/pacman.png" alt="" loading="lazy">
+    <div class="card-body">
+      <div class="card-title" style="color:#ff66cc;">👻 Neon Maze — Pac-Man</div>
+      <div class="card-desc">Synthwave Pac-Man with 4 smart ghosts, 6 rotating mazes, power pellets, bonus fruit, and 4 live-synthesized tracks.</div>
+      <div class="card-tags"><span class="card-tag pink">Arcade</span><span class="card-tag pink">Maze</span><span class="card-tag pink">Audio</span></div>
+      <div class="card-actions">
+        <a href="games/pacman.html" class="card-btn card-btn-play">▶ Play</a>
+        <a href="docs-viewer.html?game=pacman" class="card-btn card-btn-docs">📄 Docs</a>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <div class="footer">
   <a href="https://github.com/yourusername/mini-game-studio" target="_blank" rel="noopener">Mini Game Studio</a>
-  · 22 projects · vanilla JS &amp; Canvas 2D
+  · 23 projects · vanilla JS &amp; Canvas 2D
 </div>
 
 <script>
@@ -701,7 +715,7 @@
   const TOUCH_GAMES = new Set(['snake','tetris','asteroids','pong-breakout','sokoban','tower-defense',
     'minesweeper','memory-match','sudoku','wordle','connect-four','bubble-shooter','space-invaders',
     '2048','platformer','reaction-test','mandelbrot','particle-sandbox','cellular-automata',
-    'pixel-art-editor','piano-sequencer','landscape-generator']);
+    'pixel-art-editor','piano-sequencer','landscape-generator','pacman']);
 
   cards.forEach(card => {
     const playHref = card.querySelector('.card-btn-play').getAttribute('href');
