@@ -138,9 +138,9 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 - **Floating-Group Drops** — any bubbles disconnected from the ceiling fall away for bonus points
 - **Progressive Waves** — score drives level-ups every 80 points; the color pool expands from 4 to 7 colors as you level up
 - **Color Queue** — see the current and upcoming bubble colors
-- **Combo Multiplier** — consecutive shots that pop or drop bubbles build a combo up to ×5; a missed shot resets it
+- **Combo Multiplier** — consecutive shots or power-up uses that pop or drop bubbles build a combo up to ×5; a missed shot resets it
 - **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a rainbow bomb (max 3 charges); firing it removes every bubble matching the current color (and drops anything left floating)
-- **Blast Bomb Power-Up** — clearing a cluster of 5+ bubbles charges a blast bomb (max 3 charges); arm it with the button or <kbd>B</kbd>, then shoot to detonate on impact and clear bubbles around the landing point
+- **Blast Bomb Power-Up** — clearing a cluster of 5+ bubbles charges a blast bomb (max 3 charges); arm it with the button or <kbd>B</kbd>, then shoot to detonate on impact and clear bubbles around the landing point (a blast that hits nothing refunds its charge)
 - **Particles & Screen Shake** — burst particles and screen shake on large pops and bomb blasts (reduced when \`prefers-reduced-motion\` is on)
 - **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
 - **Persistent High Score** — saved to \`localStorage\` (\`mg_bubble_shooter_high\`; legacy \`neon_bubble_high\` is migrated on first load)
@@ -733,7 +733,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **Collectibles** — coins scattered through each level, with a per-level counter in the HUD
 - **Perfect Clear Bonus** — collect every coin in a level to earn +1 life (max 5 lives)
 - **Checkpoints** — touch a checkpoint flag to save your respawn point for the level
-- **Lives & Respawn** — lose a life on death, respawn at the last checkpoint (or level start) with brief invulnerability
+- **Lives & Respawn** — lose a life on death, respawn at the last checkpoint (or level start) with brief invulnerability; defeated enemies stay defeated, collected coins stay collected, and the timer keeps running
 - **Goal Flag** — touch it to clear the level
 - **Camera** — smooth-following camera with level bounds
 - **Touch Controls** — on-screen left / right / jump buttons for mobile
@@ -757,9 +757,10 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - Stomp enemies from above to defeat them safely; flying enemies can be stomped too.
 - Double jump is essential on the vertical climb level.
 - Coins carry over between levels; the HUD shows coins collected in the current level.
-- Touch the checkpoint flag mid-level so a death sends you back there instead of the start.
+- Touch the checkpoint flag mid-level so a death sends you back there instead of the start. Respawning keeps your coins and defeated enemies, and the timer keeps running.
 - Collect all coins in a level for a +1 life perfect bonus.
-- Losing a life respawns you at the checkpoint with a short invulnerability blink; the timer keeps running.
+- Restarting a level (R / Restart Level) resets its checkpoints, coins, and enemies, and removes coins collected during that attempt from the total.
+- Flying enemies patrol a short range around their spawn point and can be stomped from above like walkers.
 
 ## Win / Lose
 

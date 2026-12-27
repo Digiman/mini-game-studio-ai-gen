@@ -10,9 +10,9 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 - **Floating-Group Drops** — any bubbles disconnected from the ceiling fall away for bonus points
 - **Progressive Waves** — score drives level-ups every 80 points; the color pool expands from 4 to 7 colors as you level up
 - **Color Queue** — see the current and upcoming bubble colors
-- **Combo Multiplier** — consecutive shots that pop or drop bubbles build a combo up to ×5; a missed shot resets it
+- **Combo Multiplier** — consecutive shots or power-up uses that pop or drop bubbles build a combo up to ×5; a missed shot resets it
 - **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a rainbow bomb (max 3 charges); firing it removes every bubble matching the current color (and drops anything left floating)
-- **Blast Bomb Power-Up** — clearing a cluster of 5+ bubbles charges a blast bomb (max 3 charges); arm it with the button or <kbd>B</kbd>, then shoot to detonate on impact and clear bubbles around the landing point
+- **Blast Bomb Power-Up** — clearing a cluster of 5+ bubbles charges a blast bomb (max 3 charges); arm it with the button or <kbd>B</kbd>, then shoot to detonate on impact and clear bubbles around the landing point (a blast that hits nothing refunds its charge)
 - **Particles & Screen Shake** — burst particles and screen shake on large pops and bomb blasts (reduced when `prefers-reduced-motion` is on)
 - **Sound Effects** — Web Audio synth SFX via the inline `sfx()` helper
 - **Persistent High Score** — saved to `localStorage` (`mg_bubble_shooter_high`; legacy `neon_bubble_high` is migrated on first load)

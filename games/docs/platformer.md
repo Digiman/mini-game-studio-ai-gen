@@ -13,7 +13,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **Collectibles** — coins scattered through each level, with a per-level counter in the HUD
 - **Perfect Clear Bonus** — collect every coin in a level to earn +1 life (max 5 lives)
 - **Checkpoints** — touch a checkpoint flag to save your respawn point for the level
-- **Lives & Respawn** — lose a life on death, respawn at the last checkpoint (or level start) with brief invulnerability
+- **Lives & Respawn** — lose a life on death, respawn at the last checkpoint (or level start) with brief invulnerability; defeated enemies stay defeated, collected coins stay collected, and the timer keeps running
 - **Goal Flag** — touch it to clear the level
 - **Camera** — smooth-following camera with level bounds
 - **Touch Controls** — on-screen left / right / jump buttons for mobile
@@ -37,9 +37,10 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - Stomp enemies from above to defeat them safely; flying enemies can be stomped too.
 - Double jump is essential on the vertical climb level.
 - Coins carry over between levels; the HUD shows coins collected in the current level.
-- Touch the checkpoint flag mid-level so a death sends you back there instead of the start.
+- Touch the checkpoint flag mid-level so a death sends you back there instead of the start. Respawning keeps your coins and defeated enemies, and the timer keeps running.
 - Collect all coins in a level for a +1 life perfect bonus.
-- Losing a life respawns you at the checkpoint with a short invulnerability blink; the timer keeps running.
+- Restarting a level (R / Restart Level) resets its checkpoints, coins, and enemies, and removes coins collected during that attempt from the total.
+- Flying enemies patrol a short range around their spawn point and can be stomped from above like walkers.
 
 ## Win / Lose
 
