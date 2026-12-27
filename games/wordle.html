@@ -31,13 +31,14 @@
   .subtitle { font-size: 0.8rem; color: #555; margin-bottom: 12px; letter-spacing: 1px; }
 
   .mode-switch {
-    display: flex; justify-content: center; gap: 8px; margin-bottom: 12px;
+    display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;
   }
   .mode-btn {
     padding: 6px 16px; border: 1px solid #1a1a2e; border-radius: 20px; background: #0d0d1a;
     color: #888; font-size: 0.75rem; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
   }
   .mode-btn.active { color: #66ff88; border-color: #66ff88; box-shadow: 0 0 12px rgba(102,255,136,0.3); }
+  .mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .hud {
     display: flex; justify-content: space-between; align-items: center; padding: 6px 0 10px 0; font-size: 0.9rem;
@@ -96,6 +97,13 @@
   .btn-restart:hover { box-shadow: 0 0 24px rgba(0,255,255,0.5); }
   .btn-stats { background: #ff8800; color: #0a0a12; box-shadow: 0 0 16px rgba(255,136,0,0.3); }
   .btn-stats:hover { box-shadow: 0 0 24px rgba(255,136,0,0.5); }
+  .btn-share { background: #ffcc00; color: #0a0a12; box-shadow: 0 0 16px rgba(255,204,0,0.3); }
+  .btn-share:hover { box-shadow: 0 0 24px rgba(255,204,0,0.5); }
+  .game-msg {
+    min-height: 1.2em; margin-top: 8px; font-size: 0.72rem; color: #ffcc00;
+    letter-spacing: 0.3px;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 
   .key-hint { font-size: 0.7rem; color: #444; margin-top: 10px; line-height: 1.8; }
   .key-hint kbd {
@@ -153,6 +161,7 @@
   <div class="mode-switch">
     <button class="mode-btn active" id="dailyBtn">Daily</button>
     <button class="mode-btn" id="randomBtn">Random</button>
+    <button class="mode-btn" id="hardBtn" aria-pressed="false">Hard: Off</button>
   </div>
 
   <div class="hud">
@@ -168,6 +177,8 @@
     <div class="kb-row" id="kbRow2"></div>
     <div class="kb-row" id="kbRow3"></div>
   </div>
+
+  <div class="game-msg" id="gameMsg" role="status" aria-live="polite"></div>
 
   <div class="controls">
     <button class="btn btn-stats" id="statsBtn">📊 Stats</button>
@@ -186,7 +197,10 @@
     <div class="answer" id="resultAnswer">----</div>
     <div class="new-high" id="resultNewHigh" style="display:none;">★ New Best Streak! ★</div>
     <p id="resultMsg"></p>
-    <button class="btn btn-start" id="resultNextBtn">Play Again</button>
+    <div class="modal-actions">
+      <button class="btn btn-start" id="resultNextBtn">Play Again</button>
+      <button class="btn btn-share" id="shareBtn">📋 Share Result</button>
+    </div>
   </div>
 </div>
 
@@ -333,15 +347,67 @@ const distEl = document.getElementById('dist');
 const statsBtn = document.getElementById('statsBtn');
 const statsCloseBtn = document.getElementById('statsCloseBtn');
 const newGameBtn = document.getElementById('newGameBtn');
+const hardBtn = document.getElementById('hardBtn');
+const shareBtn = document.getElementById('shareBtn');
+const gameMsg = document.getElementById('gameMsg');
 
 // ─── Game State ─────────────────────────────────────────────────────────────
 let mode = 'daily';
 let answer = '';
 let currentRow = 0;
 let currentCol = 0;
-let guesses = [];     // state per row filled (for grading)
+let guesses = [];     // [{ word, result }] graded guesses for this game
 let gameActive = true;
 let keyStates = {};   // letter -> 'correct' | 'present' | 'absent'
+let hardMode = false;
+let lastAnswer = '';
+let lastWon = false;
+let msgTimer = null;
+try {
+  hardMode = localStorage.getItem('mg_wordle_hard') === '1';
+  lastAnswer = localStorage.getItem('mg_wordle_last') || '';
+} catch (e) { /* storage unavailable */ }
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+
+function updateHardBtn() {
+  const locked = gameActive && guesses.length > 0;
+  hardBtn.disabled = locked;
+  hardBtn.title = locked ? 'Start a new game to change Hard mode' : '';
+  hardBtn.textContent = `Hard: ${hardMode ? 'On' : 'Off'}`;
+  hardBtn.classList.toggle('active', hardMode);
+  hardBtn.setAttribute('aria-pressed', hardMode ? 'true' : 'false');
+}
+
+function showGameMsg(text, ms = 2200) {
+  gameMsg.textContent = text;
+  if (msgTimer) clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { gameMsg.textContent = ''; msgTimer = null; }, ms);
+}
 
 // Stats (localStorage) — canonical key mg_wordle_stats; legacy wordle_stats migrated once
 const STATS_KEY = 'mg_wordle_stats';
@@ -368,11 +434,18 @@ function hashDate() {
   return seed;
 }
 function pickAnswer() {
+  let word;
   if (mode === 'daily') {
     const seed = hashDate();
-    return WORD_LIST[seed % WORD_LIST.length];
+    word = WORD_LIST[seed % WORD_LIST.length];
+  } else {
+    do {
+      word = WORD_LIST[Math.floor(Math.random() * WORD_LIST.length)];
+    } while (WORD_LIST.length > 1 && word === lastAnswer);
   }
-  return WORD_LIST[Math.floor(Math.random() * WORD_LIST.length)];
+  lastAnswer = word;
+  try { localStorage.setItem('mg_wordle_last', word); } catch (e) { /* storage unavailable */ }
+  return word;
 }
 
 // ─── Build keyboard ─────────────────────────────────────────────────────────
@@ -444,6 +517,7 @@ function typeLetter(ch) {
   cell.classList.add('filled', 'pop');
   setTimeout(() => cell.classList.remove('pop'), 250);
   currentCol++;
+  sfx('move');
 }
 
 function deleteLetter() {
@@ -461,17 +535,60 @@ function currentGuess() {
   return w.toLowerCase();
 }
 
+function checkHardMode(word) {
+  const wordArr = word.split('');
+  for (const g of guesses) {
+    for (let i = 0; i < WORD_LEN; i++) {
+      if (g.result[i] === 'correct' && wordArr[i] !== g.word[i]) {
+        return `Hard mode: ${g.word[i].toUpperCase()} must stay in position ${i + 1}`;
+      }
+      if (g.result[i] === 'present' && wordArr[i] === g.word[i]) {
+        return `Hard mode: ${g.word[i].toUpperCase()} is not in position ${i + 1}`;
+      }
+    }
+    const need = {};
+    for (let i = 0; i < WORD_LEN; i++) {
+      if (g.result[i] === 'correct' || g.result[i] === 'present') {
+        const ch = g.word[i];
+        need[ch] = (need[ch] || 0) + 1;
+      }
+    }
+    for (const ch in need) {
+      const have = wordArr.filter(c => c === ch).length;
+      if (have < need[ch]) {
+        return `Hard mode: must use ${ch.toUpperCase()}${need[ch] > 1 ? ' ×' + need[ch] : ''}`;
+      }
+    }
+  }
+  return '';
+}
+
 function submitGuess() {
   if (!gameActive) return;
   const word = currentGuess();
   if (word.length !== WORD_LEN) { shakeRow(currentRow); return; }
   if (!WORD_LIST.includes(word)) {
     shakeRow(currentRow);
+    sfx('hit');
     // Clear the rejected row so the player can immediately retype
     clearRow(currentRow);
     return;
   }
-  gradeRow(word);
+  if (hardMode) {
+    const err = checkHardMode(word);
+    if (err) {
+      shakeRow(currentRow);
+      showGameMsg(err);
+      sfx('hit');
+      return;
+    }
+  }
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  gameMsg.textContent = '';
+  const result = gradeRow(word);
+  guesses.push({ word, result });
+  updateHardBtn();
+  sfx('clear');
   currentRow++;
   currentCol = 0;
   guessDisplay.textContent = currentRow;
@@ -538,6 +655,7 @@ function gradeRow(word) {
   setTimeout(() => {
     updateKeyboard();
   }, WORD_LEN * 90 + 200);
+  return result;
 }
 
 function updateKeyboard() {
@@ -554,8 +672,48 @@ function revealAnswer() {
   // reveal answer on board for result display handled by overlay
 }
 
+function buildShareText() {
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const score = lastWon ? currentRow : 'X';
+  const header = `Neon Wordle ${mode === 'daily' ? dateStr : 'Random'}${hardMode ? ' (Hard)' : ''} ${score}/6`;
+  const emoji = { correct: '🟩', present: '🟨', absent: '⬛' };
+  const rows = guesses.map(g => g.result.map(r => emoji[r]).join(''));
+  return [header, ...rows].join('\n');
+}
+
+async function shareResult() {
+  const text = buildShareText();
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (!ok) throw new Error('exec copy failed');
+    } catch (e2) {
+      shareBtn.textContent = '❌ Copy failed';
+      setTimeout(() => { shareBtn.textContent = '📋 Share Result'; }, 1800);
+      return;
+    }
+  }
+  sfx('score');
+  shareBtn.textContent = '✅ Copied!';
+  setTimeout(() => { shareBtn.textContent = '📋 Share Result'; }, 1800);
+}
+
 function endGame(won) {
   gameActive = false;
+  lastWon = won;
+  sfx(won ? 'win' : 'lose');
+  shareBtn.textContent = '📋 Share Result';
+  updateHardBtn();
   resultAnswer.textContent = answer.toUpperCase();
   stats.played++;
   if (won) {
@@ -600,13 +758,18 @@ function newGame() {
   currentRow = 0;
   currentCol = 0;
   gameActive = true;
+  lastWon = false;
   keyStates = {};
   guesses = [];
   resultOverlay.classList.remove('active');
   statsOverlay.classList.remove('active');
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  gameMsg.textContent = '';
+  shareBtn.textContent = '📋 Share Result';
   buildBoard();
   updateKeyboard();
   updateHUD();
+  updateHardBtn();
   guessDisplay.textContent = '0';
 }
 
@@ -662,8 +825,22 @@ resultNextBtn.addEventListener('click', newGame);
 newGameBtn.addEventListener('click', newGame);
 statsBtn.addEventListener('click', openStats);
 statsCloseBtn.addEventListener('click', () => statsOverlay.classList.remove('active'));
+shareBtn.addEventListener('click', shareResult);
+hardBtn.addEventListener('click', () => {
+  if (!gameActive || guesses.length > 0) {
+    showGameMsg('Hard mode can only be changed before your first guess');
+    sfx('hit');
+    return;
+  }
+  hardMode = !hardMode;
+  try { localStorage.setItem('mg_wordle_hard', hardMode ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+  updateHardBtn();
+  showGameMsg(hardMode ? 'Hard mode on — revealed hints must be reused' : 'Hard mode off');
+  sfx('move');
+});
 
 // ─── Start ──────────────────────────────────────────────────────────────────
+updateHardBtn();
 newGame();
 </script>
 </body>

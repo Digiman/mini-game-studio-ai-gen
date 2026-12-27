@@ -6,14 +6,19 @@ A single-file HTML/JS implementation of the classic sliding-tile number puzzle w
 
 ## Features
 
-- **4×4 Grid** — slide all tiles each move; matching tiles merge into their sum
+- **Grid Sizes** — choose 4×4, 5×5 or 6×6; tiles scale to fit and the last selected size is remembered (\`mg_2048_size\`)
 - **Arrow & WASD Controls** — move with arrow keys, WASD, or touch swipes
 - **Merge Animations** — tiles glide and pop when they combine (RAF-based)
 - **Spawn 2/4** — a new random tile appears after every successful move
 - **Undo** — revert your last move (up to 30 moves of history)
-- **Win Detection** — overlay when you reach the 2048 tile, with a "Keep Going" option
+- **Win Detection** — overlay when you reach the 2048 tile (on any grid size), with a "Keep Going" option
 - **Game Over Detection** — detected when no moves remain
-- **Persistent Best Score** — saved to \`localStorage\`
+- **Per-Size Best Scores** — best score saved per grid size in \`localStorage\`:
+  - 4×4: \`mg_2048_high\` (legacy \`2048_high\` migrated on first load)
+  - 5×5: \`mg_2048_5_high\`
+  - 6×6: \`mg_2048_6_high\`
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (move, merge, undo, win, game over)
+- **Haptic Feedback** — short \`navigator.vibrate\` pulse on moves where supported, respects silent/no-vibrate devices
 - **Neon Tile Colors** — tiles glow brighter as their value increases
 
 ## Controls
@@ -24,6 +29,7 @@ A single-file HTML/JS implementation of the classic sliding-tile number puzzle w
 | **U** | Undo last move |
 | **R** | Restart game |
 | Swipe (touch) | Slide tiles in the swiped direction |
+| **4×4 / 5×5 / 6×6** buttons | Switch grid size (starts a fresh game at that size) |
 
 ## Scoring
 
@@ -38,7 +44,7 @@ Score increases as tiles combine. Higher merges award larger sums.
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for best score
+- **Storage**: \`localStorage\` (\`mg_2048_high\`, \`mg_2048_5_high\`, \`mg_2048_6_high\`, \`mg_2048_size\`; legacy \`2048_high\` migrated for 4×4)
 
 ## File
 
@@ -49,9 +55,9 @@ games/2048.html
 ## Possible Enhancements
 
 - Slide-whole-board ghost movement preview
-- 4×4 → 5×5 / 6×6 grid size options
-- Tween polish (gravity, haptic feedback on mobile)
+- Additional tile animations (gravity, bounce polish)
 - Shareable score / best-score leaderboard
+- Custom tile palettes / themes
 `,
   'asteroid-shooter': `# ☄️ Asteroid Shooter
 
@@ -818,36 +824,66 @@ games/pong-breakout.html
 \`\`\``,
   'reaction-test': `# 🔮 Reaction Time Test
 
-Test your reflexes across 3 modes: Aim Trainer, Sequence Recall, and Moving Target. Tracks your best times via localStorage.
+Test your reflexes across 3 modes: Aim Trainer, Sequence Recall, and Moving Target (Chaser). Tracks your best times per mode in \`localStorage\`.
 
 ## Modes
 
-| Mode | Description |
-|---|---|
-| 🎯 **Aim** | Click targets that appear around the screen (10 rounds) |
-| 🧠 **Sequence** | Remember and repeat an expanding sequence of quadrants |
-| 🏃 **Chaser** | Click a moving target that speeds up as you hit it (10 hits) |
+| Mode | Description | Best time measures |
+|---|---|---|
+| 🎯 **Aim** | Click targets that appear around the screen (default 10 rounds) | Fastest single-target reaction |
+| 🧠 **Sequence** | Remember and repeat an expanding sequence of quadrants | Average time per quadrant tap in a completed round |
+| 🏃 **Chaser** | Click a moving target that speeds up as you hit it (default 10 hits) | Average hit time over a full run |
+
+The **Rounds** button cycles 5 / 10 / 15 and applies to Aim (target count) and Chaser (hit count); Sequence continues to grow indefinitely. The selection persists in \`localStorage\` (\`mg_reaction_rounds\`).
 
 ## Features
 
-- **Best Times** — Persisted per mode via localStorage
-- **Average Tracking** — See your current session average
-- **Visual Feedback** — Pulsing targets, glow effects, and trail animations
-- **Progressive Difficulty** — Each mode gets harder as you improve
+- **Best Times** — persisted per mode via \`localStorage\` (\`mg_reaction_best\`; legacy \`reaction_best\` is migrated once)
+- **Rounds Selector** — 5 / 10 / 15 rounds for Aim and Chaser, remembered across sessions
+- **Average Tracking** — live session average; final average shown in the completion message
+- **Hit Counter & Run Timer** — Aim and Chaser show \`Hits: x/N\`; Chaser shows elapsed run time
+- **New Best Flash** — canvas banner when a personal best is beaten
+- **Visual Feedback** — pulsing targets, glow effects, and chaser trails
+- **Progressive Difficulty** — Chaser speeds up and shrinks as you hit it; Sequence grows by one quadrant each round
+- **Chaser Cooldown** — brief 500 ms re-arm between hits; clicks during cooldown are ignored and not counted as hits
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (hit, miss, round clear, completion, fail)
+- **Accurate Timing** — pauses while the tab is hidden and compensates timing on resume; Sequence input time starts when the sequence finishes showing; pending cooldown/spawn timers are cleared and rescheduled on resume so hidden time never produces negative times
 
 ## Controls
 
 | Action | Result |
 |---|---|
-| **Click target** | Hit it (score varies by mode) |
+| **Click / tap target** | Hit it (score varies by mode) |
 | **🔄 Next Mode** | Cycle through 3 modes |
-| **🔄 Reset** | Reset the current mode |
+| **Rounds: 5/10/15** | Cycle rounds for Aim and Chaser |
+| **🔄 Reset** | Reset the current mode and return to its start overlay |
+| **M** | Switch mode (keyboard) |
+| **R** | Reset current mode (keyboard) |
+
+## Scoring
+
+There is no cumulative score; each mode reports reaction/average time in milliseconds and saves the best per mode (\`mg_reaction_best\`).
+
+## Tech Stack
+
+- **Language**: Vanilla JavaScript (ES6)
+- **Rendering**: Canvas 2D API
+- **Dependencies**: None — single self-contained HTML file
+- **Storage**: \`localStorage\` (\`mg_reaction_best\`, \`mg_reaction_rounds\`; legacy \`reaction_best\` read once and migrated)
 
 ## File
 
 \`\`\`
 games/reaction-test.html
-\`\`\``,
+\`\`\`
+
+## Possible Enhancements
+
+- Per-mode run history / trend chart
+- Custom rounds values (e.g. 3 / 20)
+- Keyboard-accessible target mode
+- More sequence patterns and color-blind palette option
+`,
   'snake-game': `# 🐍 Neon Snake Game
 
 A single-file HTML/JS retro snake game with neon visuals, power-ups, progressive speed ramping, and persistent high scores.
@@ -1197,11 +1233,14 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 
 - **6×5 Grid** — guess the hidden 5-letter word in up to 6 tries
 - **Color Feedback** — green (correct position), yellow (in word, wrong position), gray (not in word)
-- **Daily & Random Modes** — a date-seeded daily word plus unlimited random games
+- **Daily & Random Modes** — a date-seeded daily word plus unlimited random games (random avoids repeating the previous answer)
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
+- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position. Can be changed before the first guess of a game (locked while a game is in progress); setting persists in \`localStorage\` (\`mg_wordle_hard\`)
+- **Share Result** — copy an emoji grid summary of the game to the clipboard from the result overlay
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
 - **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
-- **Stats Tracking** — games played, win %, current & max streak saved to \`localStorage\` (\`mg_wordle_stats\`; legacy \`wordle_stats\` is migrated on first load)
+- **Stats Tracking** — games played, win %, current & max streak saved to \`localStorage\` (\`mg_wordle_stats\`; legacy \`wordle_stats\` is migrated on first load); hard-mode games share the same stats
 - **Guess Distribution** — bar chart of solved-in-N tries
 - **Staggered Tile Reveal** — letters flip in sequence with a pop animation
 
@@ -1213,6 +1252,8 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 | **Enter** | Submit guess |
 | **Backspace** | Delete last letter |
 | Tap keys (touch) | On-screen keyboard |
+| **Hard: On/Off** | Toggle Hard Mode (before first guess, or start a new game) |
+| **📋 Share Result** | Copy emoji grid after a game ends |
 
 ## Scoring
 
@@ -1226,7 +1267,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (grid + keyboard), no canvas required
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` (\`mg_wordle_stats\`; legacy \`wordle_stats\` read once and migrated)
+- **Storage**: \`localStorage\` (\`mg_wordle_stats\`, \`mg_wordle_hard\`, \`mg_wordle_last\`; legacy \`wordle_stats\` read once and migrated)
 
 ## File
 
@@ -1236,10 +1277,10 @@ games/wordle.html
 
 ## Possible Enhancements
 
-- Hard mode (must use revealed hints)
-- Wider word list and answer-rotation to avoid repeats
-- Audio feedback for correct/incorrect letters
-- Share the result as emoji grid
+- Wider word list and full answer-rotation bag to avoid repeats across more than consecutive games
+- High-contrast / colorblind-friendly tile palette
+- Daily streak calendar and per-day result archive
+- Multiplayer / shared challenge links
 `,
 };
 

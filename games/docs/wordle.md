@@ -6,11 +6,14 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 
 - **6×5 Grid** — guess the hidden 5-letter word in up to 6 tries
 - **Color Feedback** — green (correct position), yellow (in word, wrong position), gray (not in word)
-- **Daily & Random Modes** — a date-seeded daily word plus unlimited random games
+- **Daily & Random Modes** — a date-seeded daily word plus unlimited random games (random avoids repeating the previous answer)
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
+- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position. Can be changed before the first guess of a game (locked while a game is in progress); setting persists in `localStorage` (`mg_wordle_hard`)
+- **Share Result** — copy an emoji grid summary of the game to the clipboard from the result overlay
+- **Sound Effects** — Web Audio synth SFX via the inline `sfx()` helper
 - **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
-- **Stats Tracking** — games played, win %, current & max streak saved to `localStorage` (`mg_wordle_stats`; legacy `wordle_stats` is migrated on first load)
+- **Stats Tracking** — games played, win %, current & max streak saved to `localStorage` (`mg_wordle_stats`; legacy `wordle_stats` is migrated on first load); hard-mode games share the same stats
 - **Guess Distribution** — bar chart of solved-in-N tries
 - **Staggered Tile Reveal** — letters flip in sequence with a pop animation
 
@@ -22,6 +25,8 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 | **Enter** | Submit guess |
 | **Backspace** | Delete last letter |
 | Tap keys (touch) | On-screen keyboard |
+| **Hard: On/Off** | Toggle Hard Mode (before first guess, or start a new game) |
+| **📋 Share Result** | Copy emoji grid after a game ends |
 
 ## Scoring
 
@@ -35,7 +40,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: DOM (grid + keyboard), no canvas required
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: `localStorage` (`mg_wordle_stats`; legacy `wordle_stats` read once and migrated)
+- **Storage**: `localStorage` (`mg_wordle_stats`, `mg_wordle_hard`, `mg_wordle_last`; legacy `wordle_stats` read once and migrated)
 
 ## File
 
@@ -45,7 +50,7 @@ games/wordle.html
 
 ## Possible Enhancements
 
-- Hard mode (must use revealed hints)
-- Wider word list and answer-rotation to avoid repeats
-- Audio feedback for correct/incorrect letters
-- Share the result as emoji grid
+- Wider word list and full answer-rotation bag to avoid repeats across more than consecutive games
+- High-contrast / colorblind-friendly tile palette
+- Daily streak calendar and per-day result archive
+- Multiplayer / shared challenge links

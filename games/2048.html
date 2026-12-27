@@ -63,6 +63,8 @@
   .btn-restart:hover { box-shadow: 0 0 24px rgba(255,0,204,0.5); }
   .btn-undo { background: #ff8800; color: #0a0a12; box-shadow: 0 0 16px rgba(255,136,0,0.3); }
   .btn-undo:hover { box-shadow: 0 0 24px rgba(255,136,0,0.5); }
+  .btn-size { background: #14142a; color: #888; border: 1px solid #2a2a46; box-shadow: none; padding: 8px 14px; }
+  .btn-size.active { color: #00ffff; border-color: #00ffff; box-shadow: 0 0 12px rgba(0,255,255,0.25); }
 
   .key-hint { font-size: 0.7rem; color: #444; margin-top: 8px; line-height: 1.8; }
   .key-hint kbd {
@@ -118,7 +120,7 @@
       <h2 class="start-title">▶ 2048</h2>
       <p class="help">Slide tiles with the arrow keys (or WASD / swipe).
         Tiles with the same number merge into their sum.
-        Reach the <b>2048</b> tile to win!</p>
+        Reach the <b>2048</b> tile to win! Pick 4×4, 5×5 or 6×6 below.</p>
       <button class="btn btn-start" id="startBtn">Start Game</button>
     </div>
 
@@ -140,6 +142,9 @@
   </div>
 
   <div class="controls">
+    <button class="btn btn-size active" id="size4Btn" data-size="4">4×4</button>
+    <button class="btn btn-size" id="size5Btn" data-size="5">5×5</button>
+    <button class="btn btn-size" id="size6Btn" data-size="6">6×6</button>
     <button class="btn btn-undo" id="undoBtn">⟲ Undo</button>
   </div>
 
@@ -151,14 +156,29 @@
 
 <script>
 // ─── Constants ──────────────────────────────────────────────────────────────
-const SIZE = 4;
-const CELL = 110;          // tile size (px, intrinsic canvas units)
-const GAP = 12;            // gap between tiles
 const PAD = 13;            // outer padding around the grid
-const STRIDE = CELL + GAP; // distance between adjacent cell origins
-const W = PAD * 2 + SIZE * CELL + (SIZE - 1) * GAP;  // full board width (square)
-const H = W;
+const GAP = 12;            // gap between tiles
+const W = 502;             // intrinsic board width (square)
+const H = 502;
 const WIN_VALUE = 2048;
+let SIZE = 4;
+let CELL = 110;            // tile size (px, intrinsic canvas units)
+let STRIDE = CELL + GAP;   // distance between adjacent cell origins
+let RADIUS = 10;           // tile corner radius
+
+function applySizeGeometry(s) {
+  SIZE = s;
+  CELL = (W - PAD * 2 - (SIZE - 1) * GAP) / SIZE;
+  STRIDE = CELL + GAP;
+  RADIUS = Math.max(6, CELL * 0.091);
+}
+
+let size = 4;
+try {
+  const savedSize = parseInt(localStorage.getItem('mg_2048_size') || '4', 10);
+  if ([4, 5, 6].includes(savedSize)) size = savedSize;
+} catch (e) { /* storage unavailable */ }
+applySizeGeometry(size);
 
 // Tile colors: neon gradient by exponent
 const TILE_COLORS = {
@@ -199,8 +219,17 @@ const gameOverOverlay = document.getElementById('gameOverOverlay');
 // ─── Game State ─────────────────────────────────────────────────────────────
 let grid = [];          // board[row][col] => value or null
 let score = 0;
-let best = parseInt(localStorage.getItem('mg_2048_high') || localStorage.getItem('2048_high') || '0', 10);
-if (best > 0 && !localStorage.getItem('mg_2048_high') && localStorage.getItem('2048_high')) localStorage.setItem('mg_2048_high', String(best)); // migrate legacy key
+function bestKeyFor(s) { return s === 4 ? 'mg_2048_high' : 'mg_2048_' + s + '_high'; }
+function loadBestFor(s) {
+  if (s === 4) {
+    const legacy = parseInt(localStorage.getItem('2048_high') || '0', 10);
+    let b = parseInt(localStorage.getItem('mg_2048_high') || legacy || '0', 10);
+    if (b > 0 && !localStorage.getItem('mg_2048_high') && localStorage.getItem('2048_high')) localStorage.setItem('mg_2048_high', String(b)); // migrate legacy key
+    return b;
+  }
+  return parseInt(localStorage.getItem(bestKeyFor(s)) || '0', 10);
+}
+let best = loadBestFor(size);
 let moves = 0;
 let history = [];       // array of { grid, score } snapshots (before each move)
 let gameRunning = false;
@@ -213,6 +242,32 @@ let animId = null;
 let animating = false;
 
 bestDisplay.textContent = best;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
 
 // ─── Utility ────────────────────────────────────────────────────────────────
 function emptyGrid() {
@@ -333,11 +388,13 @@ function moveGame(dir) {
     newTiles = [];
   }
 
-  return { moved, events };
+  return { moved, events, gain };
 }
 
 // ─── Game flow ──────────────────────────────────────────────────────────────
 function startGame() {
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  animating = false;
   grid = emptyGrid();
   score = 0;
   moves = 0;
@@ -366,36 +423,37 @@ function undo() {
   moves = Math.max(0, moves - 1);
   animTiles = [];
   newTiles = [];
+  sfx('move');
   updateHUD();
   drawAll();
+}
+
+function persistBest() {
+  if (score > best) {
+    best = score;
+    localStorage.setItem(bestKeyFor(SIZE), String(best));
+    bestDisplay.textContent = best;
+    return true;
+  }
+  return false;
 }
 
 function gameOver() {
   if (!gameRunning) return;
   gameRunning = false;
   gameOverFlag = true;
+  sfx('lose');
   finalScore.textContent = score;
-  let isNewHigh = false;
-  if (score > best) {
-    best = score;
-    localStorage.setItem('mg_2048_high', String(best));
-    bestDisplay.textContent = best;
-    isNewHigh = true;
-  }
+  const isNewHigh = persistBest();
   newHighBadge.style.display = isNewHigh ? 'block' : 'none';
   gameOverOverlay.classList.add('active');
 }
 
 function triggerWin() {
   if (!gameRunning || winOverlay.classList.contains('active')) return;
+  sfx('win');
   winScore.textContent = score;
-  let isNewHigh = false;
-  if (score > best) {
-    best = score;
-    localStorage.setItem('mg_2048_high', String(best));
-    bestDisplay.textContent = best;
-    isNewHigh = true;
-  }
+  const isNewHigh = persistBest();
   winNewHigh.style.display = isNewHigh ? 'block' : 'none';
   winOverlay.classList.add('active');
 }
@@ -470,6 +528,10 @@ function handleMove(dir) {
   if (animating) return;
   const res = moveGame(dir);
   if (res.moved) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(res.gain > 0 ? 14 : 6); } catch (e) { /* haptics unavailable */ }
+    }
+    sfx(res.gain > 0 ? 'score' : 'move');
     animateMove(res.events);
   }
 }
@@ -484,7 +546,7 @@ function drawAll() {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       ctx.fillStyle = '#14142a';
-      roundRect(ctx, PAD + c * STRIDE, PAD + r * STRIDE, CELL, CELL, 10);
+      roundRect(ctx, PAD + c * STRIDE, PAD + r * STRIDE, CELL, CELL, RADIUS);
       ctx.fill();
     }
   }
@@ -536,7 +598,7 @@ function drawTileAt(v, gridX, gridY, scale) {
   ctx.fillStyle = cc.bg;
   ctx.shadowColor = cc.text;
   ctx.shadowBlur = 8;
-  roundRect(ctx, x, y, size, size, 10);
+  roundRect(ctx, x, y, size, size, RADIUS);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.fillStyle = cc.text;
@@ -555,7 +617,7 @@ function drawTile(v, r, c) {
   ctx.fillStyle = cc.bg;
   ctx.shadowColor = cc.text;
   ctx.shadowBlur = 8;
-  roundRect(ctx, x, y, size, size, 10);
+  roundRect(ctx, x, y, size, size, RADIUS);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.fillStyle = cc.text;
@@ -566,9 +628,10 @@ function drawTile(v, r, c) {
 }
 
 function fontSizeFor(v) {
-  if (v < 100) return 46;
-  if (v < 1000) return 40;
-  return 32;
+  const s = CELL / 110;
+  if (v < 100) return Math.round(46 * s);
+  if (v < 1000) return Math.round(40 * s);
+  return Math.round(32 * s);
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -585,6 +648,37 @@ function roundRect(ctx, x, y, w, h, r) {
 function updateHUD() {
   scoreDisplay.textContent = score;
   movesDisplay.textContent = moves;
+}
+
+// ─── Grid size ──────────────────────────────────────────────────────────────
+const sizeBtns = [...document.querySelectorAll('.btn-size')];
+function updateSizeUI() {
+  sizeBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.size) === SIZE));
+}
+
+function setSize(s) {
+  if (![4, 5, 6].includes(s) || s === SIZE) return;
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  animating = false;
+  size = s;
+  applySizeGeometry(s);
+  try { localStorage.setItem('mg_2048_size', String(s)); } catch (e) { /* storage unavailable */ }
+  best = loadBestFor(s);
+  bestDisplay.textContent = best;
+  updateSizeUI();
+  sfx('move');
+  if (gameRunning || gameOverOverlay.classList.contains('active') || winOverlay.classList.contains('active')) {
+    startGame();
+  } else {
+    grid = emptyGrid();
+    score = 0; moves = 0; history = [];
+    won = false; continueAfterWin = false; gameOverFlag = false;
+    animTiles = []; newTiles = [];
+    addRandomTile(grid);
+    addRandomTile(grid);
+    updateHUD();
+    drawAll();
+  }
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────────
@@ -635,8 +729,10 @@ document.getElementById('keepGoBtn').addEventListener('click', () => {
   winOverlay.classList.remove('active');
 });
 document.getElementById('undoBtn').addEventListener('click', undo);
+sizeBtns.forEach(btn => btn.addEventListener('click', () => setSize(Number(btn.dataset.size))));
 
 // ─── Initial draw ───────────────────────────────────────────────────────────
+updateSizeUI();
 grid = emptyGrid();
 addRandomTile(grid);
 addRandomTile(grid);
