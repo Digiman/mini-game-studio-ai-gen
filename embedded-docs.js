@@ -73,9 +73,18 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 - **Explosion Particles** — Burst effects on asteroid hits and ship destruction
 - **High Score** — Saved to \`localStorage\` across sessions
 - **Pause Support** — Press P or Esc to pause/resume
-- **Screen Wrapping** — Everything (ship, bullets, asteroids) wraps around edges
+- **Screen Wrapping** — Everything (ship, bullets, asteroids, power-ups) wraps around edges
+- **Power-Up Drops** — asteroids have a chance to drop pickups; UFOs always drop one:
+  - 🛡 **Shield** — absorbs one hit from an asteroid, UFO, or enemy bullet
+  - ✦ **Spread** — triple-shot fan for 10 seconds
+  - ◎ **Hyperspace** — instantly warps the ship to a safe spot with 1.5s invincibility
+  - Pickups drift slowly, last 12 seconds, and award 25 points on collection; active effects are shown as HUD badges
+- **UFO Enemies** — from wave 2, a saucer crosses the screen, fires aimed shots at the ship, takes 2 hits, awards 200 + 25 × wave points and drops a guaranteed power-up
+- **Wave Variety** — asteroid colors/palettes rotate across 5 wave themes; from wave 3 some rocks spawn as medium and from wave 5 as small
+- **Parallax Background** — three drifting star layers react to ship movement, plus a wave-tinted nebula glow
 - **Touch Controls** — on-screen rotate / thrust / fire buttons for mobile
 - **Sound Effects** — Web Audio synth SFX (inline \`sfx()\` helper)
+- **Pause Overlay** — visible PAUSED screen; auto-pauses when the tab loses focus (single game loop, no double-speed resume)
 
 ## Controls
 
@@ -86,6 +95,7 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 | **Space** | Shoot (250ms cooldown) |
 | **P** or **Esc** | Pause / Resume |
 | Touch buttons | ◀ ▶ rotate · ▲ thrust · 🔫 fire |
+| Fly through pickups | Collect shield / spread / hyperspace |
 
 ## Gameplay
 
@@ -97,7 +107,12 @@ A single-file HTML/JS arcade game where you pilot a ship through an asteroid fie
 | Medium | 22px | 50 | 2 Small |
 | Small | 11px | 100 | Nothing (destroyed) |
 
-Each asteroid has a randomized jagged polygon shape with 7–12 vertices, rotates slowly, and glows orange.
+Each asteroid has a randomized jagged polygon shape with 7–12 vertices, rotates slowly, and glows in the current wave's palette color (5 rotating themes: orange, cyan, magenta, green, gold).
+
+| Target | Points |
+|---|---|
+| UFO | 200 + 25 × wave |
+| Power-up pickup | 25 |
 
 ### Ship
 
@@ -112,14 +127,23 @@ Each asteroid has a randomized jagged polygon shape with 7–12 vertices, rotate
 - Starts with **4 large asteroids**
 - Each cleared wave increases count by 1
 - Maximum 12 asteroids per wave
+- Wave 3+ mixes in some medium asteroids; wave 5+ mixes in small asteroids directly
+- Asteroid palette rotates each wave; UFOs can appear from wave 2 onward
 - Asteroids spawn from screen edges
+
+### Power-ups & UFOs
+
+- **Shield** — consumed on the next hit; grants 1s invincibility after absorbing
+- **Spread** — fires 3 bullets at -0.2 / 0 / +0.2 rad for 10 seconds
+- **Hyperspace** — finds a safe warp point away from asteroids/UFO, clears velocity, grants 1.5s invincibility
+- **UFO** — crosses horizontally, fires aimed bullets every ~1.4–1.9s; bullets wrap and expire after 3.5s
 
 ## Tech Stack
 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for high scores
+- **Storage**: \`localStorage\` (\`mg_asteroids_high\`; legacy \`asteroid_high\` read once and migrated)
 
 ## File
 
@@ -129,9 +153,10 @@ games/asteroids.html
 
 ## Possible Enhancements
 
-- Power-up pickups (shield, spread shot, hyperspace)
-- UFO enemies that shoot back
-- Different asteroid sizes/colors per wave`,
+- Additional UFO types / escort ships
+- Weapon upgrades (laser, homing missiles)
+- Boss asteroid encounters
+- Daily seeded challenge / wave modifiers`,
   'bubble-shooter': `# 🫧 Neon Bubble Shooter
 
 A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce trajectory guide, cluster popping, floating-group drops, and escalating waves.
@@ -1107,27 +1132,34 @@ A single-file HTML/JS implementation of the classic block-stacking arcade game w
 ## Features
 
 - **Classic Tetris** — 10×20 grid with 7 tetrominoes (I, J, L, O, S, T, Z)
-- **Rotation with Wall Kicks** — tries small horizontal offsets when rotating near walls
+- **Rotation with SRS-Style Wall Kicks** — clockwise (↑/W), counter-clockwise (Z), and 180° (X) rotations with kick offset tables for walls/floors
 - **Ghost Piece** — highlights where the current piece will land
 - **Hold Mechanic** — store a piece for later (one use per lock)
 - **Next Queue** — see the upcoming piece
 - **7-Bag Shuffle** — guarantees a fair distribution of pieces across the bag
+- **DAS / ARR Tuning** — adjustable Delayed Auto Shift (60–300ms) and Auto Repeat Rate (10–120ms) sliders, persisted in \`localStorage\` (\`mg_tetris_das\`, \`mg_tetris_arr\`)
+- **Touch Swipes** — drag horizontally to move, drag down to soft drop, tap to rotate CW, quick swipe up to hard drop (in addition to on-screen buttons)
 - **Scoring** — standard line-clear scoring (single/ double/ triple/ tetris) multiplied by level
 - **Level Progression** — level up every 10 lines, each level increases fall speed
 - **Hard & Soft Drop** — instant drop (with bonus points) and tunable soft drop
-- **Persistent High Score** — saved to \`localStorage\`
+- **Line-Clear Particles & Screen Shake** — colored particle bursts and board shake on clears (particles reduced and shake disabled under \`prefers-reduced-motion\`; Tetris clears play the win SFX)
+- **Pause Overlay** — visible PAUSED screen on the board
+- **Persistent High Score** — saved to \`localStorage\` (\`mg_tetris_high\`; legacy \`neon_tetris_high\` migrated once)
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| **← →** | Move left / right |
+| **← →** or **A / D** | Move left / right (hold for DAS/ARR auto-shift) |
 | **↑** or **W** | Rotate clockwise |
+| **Z** | Rotate counter-clockwise |
+| **X** | Rotate 180° |
 | **↓** or **S** | Soft drop (fall faster) |
 | **Space** | Hard drop (instant) |
 | **C** | Hold / swap piece |
 | **P** or **Esc** | Pause / resume |
-| Touch buttons | ◀ ▶ move · ⟳ rotate · ⤓ soft drop · ⤓⤓ hard drop · ⏯ pause |
+| Touch buttons | ◀ ▶ move · ⟳ CW · ↺ CCW · ⇄ 180° · ⤓ soft drop · ⤓⤓ hard drop · ⏯ pause |
+| Board swipe (touch) | Drag ←/→ move · drag ↓ soft drop · tap rotate CW · quick swipe ↑ hard drop |
 
 ## Scoring
 
@@ -1144,7 +1176,7 @@ A single-file HTML/JS implementation of the classic block-stacking arcade game w
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for high scores
+- **Storage**: \`localStorage\` (\`mg_tetris_high\`, \`mg_tetris_das\`, \`mg_tetris_arr\`; legacy \`neon_tetris_high\` read once and migrated)
 
 ## File
 
@@ -1154,40 +1186,50 @@ games/tetris.html
 
 ## Possible Enhancements
 
-- 180° spin with SRS kicks
-- DAS/ARR input tuning options
-- Swipe gestures on mobile (in addition to on-screen buttons)
-- Ghost/particle trails and screen-shake on line clear
+- T-spin detection and bonus scoring
+- Combo / back-to-back clear multipliers
+- Configurable keybinds
+- Custom board themes and tile palettes
 `,
   'tower-defense': `# ⚔ Neon Tower Defense
 
-A single-file HTML/JS tower defense game where you build defensive towers along a winding enemy path to survive 20 escalating waves. Includes four tower types, upgrades, selling, and splash/slow mechanics.
+A single-file HTML/JS tower defense game where you build defensive towers along a winding enemy path to survive 20 escalating waves, then continue into optional Endless mode. Includes five tower types, upgrades, selling, splash/slow/poison mechanics, boss variants, and 1×/2×/3× speed controls.
 
 ## Features
 
 - **Fixed Path** — enemies follow a winding route from start to end
-- **4 Tower Types**
+- **5 Tower Types**
   - 🔫 **Gun** — cheap, fast, single-target
   - ❄ **Frost** — slows enemies it hits
   - 🎯 **Sniper** — long range, high single-hit damage
   - 💥 **Cannon** — splash damage in an area
-- **Upgrades** — each tower upgrades through 3 tiers (damage & range scale)
+  - ☠ **Poison** — applies poison damage over time (8 DPS for 4s at level 1, refreshed on hit; scales with upgrade bonus)
+- **Upgrades** — each tower upgrades through 3 tiers (damage/range/poison scale)
 - **Sell Towers** — recover half of the base cost and upgrade investment
 - **Wave System** — 20 hand-crafted escalating waves
-- **Boss Waves** — a slow, high-HP boss with a big gold reward appears on every 5th wave starting at wave 5
+- **Speed Controls** — 1× / 2× / 3× speed via button or \`F\`, persisted in \`localStorage\` (\`mg_tower_defense_speed\`)
+- **Boss Waves** — a boss appears on every 5th wave starting at wave 5 with escalating variants:
+  - **Warlord** (waves 5/15/25…): standard boss, +30 bonus gold
+  - **Juggernaut** (waves 10/30…): 2.1× HP, 25% damage reduction (armor 0.75), +80 bonus gold
+  - **Overlord** (waves 20/40…): 2.4× HP, 15% damage reduction (armor 0.85), +150 bonus gold and +2 lives
+  - Boss defeats show a banner with the reward
 - **Enemy Variety** — normal, fast (wave 6+), tank (wave 12+), and boss enemies
-- **Economy** — earn gold from kills and wave completion bonuses
+- **Endless Mode** — after clearing wave 20, choose **Continue Endless** on the Victory screen; waves keep scaling beyond 20 and wave display switches to \`wave/∞\`
+- **Accurate Targeting** — towers prioritize the enemy furthest along the full path using cumulative path distance
+- **Economy** — earn gold from kills, wave completion bonuses, and boss bonuses
 - **Lives** — lose lives when enemies reach the end
 
 ## Controls
 
 | Control | Action |
 |---|---|
-| **Click tower button / 1-4** | Select tower type to place |
+| **Click tower button / 1-5** | Select tower type to place (5 = Poison) |
 | **Click free cell** | Place selected tower |
 | **Click placed tower** | Select it (shows range) |
 | **S / Sell button** | Switch to sell mode, then click tower |
 | **Space / Start Wave** | Launch the next wave |
+| **⏩ Speed / F** | Cycle game speed 1× → 2× → 3× |
+| **Endless button** | Continue past wave 20 from the Victory screen |
 
 ## Tower Details
 
@@ -1197,12 +1239,13 @@ A single-file HTML/JS tower defense game where you build defensive towers along 
 | Frost | $60 | 100 | 5 | Slows targets |
 | Sniper | $100 | 220 | 40 | Long range |
 | Cannon | $140 | 130 | 30 | Splash damage |
+| Poison | $120 | 130 | 6 | 8 DPS poison for 4s (refreshes) |
 
-Upgrade cost: \`$80 × current level\` (track of 3 tiers).
+Upgrade cost: \`$80 × current level\` (levels 1–3; damage/range scale by +40%/+15% per level; poison DPS scales with the same damage bonus).
 
 ## Win / Lose
 
-- **Win** — survive all 20 waves
+- **Win** — survive all 20 waves (optionally continue into Endless)
 - **Lose** — run out of lives
 
 ## Tech Stack
@@ -1210,6 +1253,7 @@ Upgrade cost: \`$80 × current level\` (track of 3 tiers).
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
+- **Storage**: \`localStorage\` (\`mg_tower_defense_speed\`)
 
 ## File
 
@@ -1219,11 +1263,10 @@ games/tower-defense.html
 
 ## Possible Enhancements
 
-- More tower types (poison, multi-shot, missile)
+- More tower types (multi-shot, missile)
 - Buildable path (place your own route)
-- Speed controls (1× / 2× / 3×)
-- Additional boss variants and special rewards
-- Endless mode / more waves
+- Additional maps with different paths
+- Daily challenge / wave modifiers
 `,
   'wordle': `# 🟩 Neon Wordle
 

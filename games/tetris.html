@@ -88,6 +88,13 @@
   .btn-restart:hover { box-shadow: 0 0 24px rgba(255,0,204,0.5); }
 
   .key-hint { font-size: 0.7rem; color: #444; margin-top: 8px; line-height: 1.8; }
+  .tuning {
+    display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center;
+    margin-top: 6px; font-size: 0.68rem; color: #666; letter-spacing: 0.5px;
+  }
+  .tuning label { display: inline-flex; align-items: center; gap: 5px; }
+  .tuning input[type="range"] { width: 88px; accent-color: #00ffff; }
+  .tuning span { color: #999; font-variant-numeric: tabular-nums; }
   .key-hint kbd {
     background: #1a1a2e; padding: 2px 8px; border-radius: 4px; border: 1px solid #333;
     font-family: inherit; color: #888;
@@ -111,7 +118,7 @@
 
   .touch-pad {
     display: grid;
-    grid-template-columns: repeat(3, 44px);
+    grid-template-columns: repeat(4, 44px);
     gap: 6px;
     justify-content: center;
     justify-items: center;
@@ -170,7 +177,7 @@
       <div class="overlay active" id="startOverlay">
         <h2 class="start-title">▶ Tetris</h2>
         <div class="final-score" style="margin-bottom:14px;color:#666;font-size:0.8rem;">
-          arrows to move &amp; rotate · up to rotate · space to drop hard
+          arrows move &amp; rotate · Z/X rotate · Space hard drop · swipe the board on touch
         </div>
         <button class="btn btn-start" id="startBtn">Start Game</button>
       </div>
@@ -204,22 +211,29 @@
     </div>
   </div>
 
+  <div class="tuning">
+    <label>DAS <input type="range" id="dasSlider" min="60" max="300" step="10" value="150"><span id="dasValue">150ms</span></label>
+    <label>ARR <input type="range" id="arrSlider" min="10" max="120" step="10" value="40"><span id="arrValue">40ms</span></label>
+  </div>
+
   <div class="controls">
     <button class="btn btn-start" id="restartBtn2">Restart</button>
   </div>
 
   <div class="touch-pad">
-    <button id="touchLeft" class="touch-btn">◀</button>
-    <button id="touchRight" class="touch-btn">▶</button>
-    <button id="touchRotate" class="touch-btn">⟳</button>
-    <button id="touchDown" class="touch-btn">⤓</button>
-    <button id="touchHard" class="touch-btn">⤓⤓</button>
-    <button id="touchPause" class="touch-btn">⏯</button>
+    <button id="touchLeft" class="touch-btn" aria-label="Move left">◀</button>
+    <button id="touchRight" class="touch-btn" aria-label="Move right">▶</button>
+    <button id="touchRotate" class="touch-btn" aria-label="Rotate clockwise">⟳</button>
+    <button id="touchRotateCCW" class="touch-btn" aria-label="Rotate counter-clockwise">↺</button>
+    <button id="touchRotate180" class="touch-btn" aria-label="Rotate 180 degrees">⇄</button>
+    <button id="touchDown" class="touch-btn" aria-label="Soft drop">⤓</button>
+    <button id="touchHard" class="touch-btn" aria-label="Hard drop">⤓⤓</button>
+    <button id="touchPause" class="touch-btn" aria-label="Pause">⏯</button>
   </div>
 
   <div class="key-hint">
-    <kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate · <kbd>↓</kbd> soft drop ·
-    <kbd>Space</kbd> hard drop · <kbd>C</kbd> hold · <kbd>P</kbd> pause
+    <kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> rotate CW · <kbd>Z</kbd> CCW · <kbd>X</kbd> 180° · <kbd>↓</kbd> soft drop ·
+    <kbd>Space</kbd> hard drop · <kbd>C</kbd> hold · <kbd>P</kbd> pause · swipe board on touch
   </div>
 </div>
 
@@ -263,6 +277,10 @@ const finalLines = document.getElementById('finalLines');
 const newHighBadge = document.getElementById('newHighBadge');
 const startOverlay = document.getElementById('startOverlay');
 const gameOverOverlay = document.getElementById('gameOverOverlay');
+const dasSlider = document.getElementById('dasSlider');
+const dasValue = document.getElementById('dasValue');
+const arrSlider = document.getElementById('arrSlider');
+const arrValue = document.getElementById('arrValue');
 
 // ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
 let sfxCtx = null;
@@ -298,8 +316,11 @@ let holdType = null;
 let canHold = true;
 let bag = [];
 let score = 0;
-let highScore = parseInt(localStorage.getItem('mg_tetris_high') || localStorage.getItem('neon_tetris_high') || '0', 10);
-if (highScore > 0 && !localStorage.getItem('mg_tetris_high') && localStorage.getItem('neon_tetris_high')) localStorage.setItem('mg_tetris_high', String(highScore)); // migrate legacy key
+let highScore = 0;
+try {
+  highScore = parseInt(localStorage.getItem('mg_tetris_high') || localStorage.getItem('neon_tetris_high') || '0', 10);
+  if (highScore > 0 && !localStorage.getItem('mg_tetris_high') && localStorage.getItem('neon_tetris_high')) localStorage.setItem('mg_tetris_high', String(highScore)); // migrate legacy key
+} catch (e) { /* storage unavailable */ }
 let lines = 0;
 let level = 1;
 let gameRunning = false;
@@ -309,8 +330,40 @@ let gameLoopId = null;
 let lastDrop = 0;
 let softDropping = false;
 let ghostY = 0;
+let keys = { left: false, right: false };
+let heldDir = 0;
+let shiftTimer = 0;
+let lastFrame = 0;
+let particles = [];
+let shake = 0;
+const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+let dasMs = 150, arrMs = 40;
+try {
+  const savedDas = parseInt(localStorage.getItem('mg_tetris_das') || '150', 10);
+  const savedArr = parseInt(localStorage.getItem('mg_tetris_arr') || '40', 10);
+  if (Number.isFinite(savedDas)) dasMs = Math.max(60, Math.min(300, savedDas));
+  if (Number.isFinite(savedArr)) arrMs = Math.max(10, Math.min(120, savedArr));
+} catch (e) { /* storage unavailable */ }
+
+// SRS-style wall-kick offset candidates (dx, dy in cells)
+const KICKS = [
+  [0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0],
+  [0, -1], [-1, -1], [1, -1], [-2, -1], [2, -1], [0, 1],
+];
+const KICKS_180 = [
+  [0, 0], [0, -1], [0, -2], [-1, 0], [1, 0],
+  [-1, -1], [1, -1], [-1, -2], [1, -2], [-2, 0], [2, 0], [0, 1],
+];
 
 highDisplay.textContent = highScore;
+
+function updateTuningUI() {
+  dasSlider.value = dasMs;
+  arrSlider.value = arrMs;
+  dasValue.textContent = dasMs + 'ms';
+  arrValue.textContent = arrMs + 'ms';
+}
+updateTuningUI();
 
 // ─── Utility ────────────────────────────────────────────────────────────────
 function emptyGrid() {
@@ -360,8 +413,10 @@ function merge(piece) {
 
 function clearLines() {
   let cleared = 0;
+  const clearedRows = [];
   for (let y = ROWS - 1; y >= 0; y--) {
     if (grid[y].every(c => c !== null)) {
+      clearedRows.push({ y, cells: grid[y].slice() });
       grid.splice(y, 1);
       grid.unshift(Array(COLS).fill(null));
       cleared++;
@@ -369,13 +424,52 @@ function clearLines() {
     }
   }
   if (cleared) {
-    sfx('clear');
+    sfx(cleared === 4 ? 'win' : 'clear');
     score += LINE_POINTS[cleared] * level;
     lines += cleared;
     const newLevel = Math.floor(lines / 10) + 1;
     if (newLevel > level) { level = newLevel; }
+    spawnLineParticles(clearedRows);
+    if (!reducedMotion) shake = Math.min(10, 3 + cleared * 1.8);
     updateHUD();
   }
+}
+
+function spawnLineParticles(rows) {
+  const perCell = reducedMotion ? 1 : 4;
+  for (const row of rows) {
+    for (let x = 0; x < COLS; x++) {
+      const type = row.cells[x];
+      if (!type) continue;
+      const color = SHAPES[type].color;
+      for (let k = 0; k < perCell; k++) {
+        particles.push({
+          x: x * CELL + CELL / 2,
+          y: row.y * CELL + CELL / 2,
+          vx: (Math.random() - 0.5) * 5,
+          vy: -1 - Math.random() * 4,
+          life: 380 + Math.random() * 420,
+          maxLife: 800,
+          size: 2 + Math.random() * 4,
+          color,
+        });
+      }
+    }
+  }
+  if (particles.length > 400) particles = particles.slice(particles.length - 400);
+}
+
+function updateEffects(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    const step = dt / 16;
+    p.x += p.vx * step;
+    p.y += p.vy * step;
+    p.vy += 0.28 * step;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  if (shake > 0) shake = Math.max(0, shake - dt * 0.025);
 }
 
 function getFallInterval() {
@@ -423,30 +517,37 @@ function updateGhost() {
 }
 
 // ─── Moves ──────────────────────────────────────────────────────────────────
-function move(dx, dy) {
+function move(dx, dy, silent) {
+  if (!current) return false;
   const test = { type: current.type, matrix: current.matrix, x: current.x + dx, y: current.y + dy };
   if (!collides(test, grid)) {
     current.x += dx; current.y += dy;
     updateGhost();
-    sfx('move');
+    if (!silent) sfx('move');
     return true;
   }
   if (dy > 0) lockPiece();
   return false;
 }
 
-function rotate() {
-  const rotated = rotateMatrix(current.matrix);
-  const kicks = [0, -1, 1, -2, 2];
-  for (const k of kicks) {
-    const test = { type: current.type, matrix: rotated, x: current.x + k, y: current.y };
+function rotate(times = 1) {
+  if (!current || !gameRunning || gamePaused) return false;
+  let rotated = current.matrix;
+  const steps = times === 2 ? 2 : times === -1 ? 3 : 1;
+  for (let i = 0; i < steps; i++) rotated = rotateMatrix(rotated);
+  const kicks = times === 2 ? KICKS_180 : KICKS;
+  for (const [kx, ky] of kicks) {
+    const test = { type: current.type, matrix: rotated, x: current.x + kx, y: current.y + ky };
     if (!collides(test, grid)) {
       current.matrix = rotated;
       current.x = test.x;
+      current.y = test.y;
       updateGhost();
-      return;
+      sfx('move');
+      return true;
     }
   }
+  return false;
 }
 
 function lockPiece() {
@@ -459,6 +560,7 @@ function lockPiece() {
 }
 
 function hardDrop() {
+  if (!current) return;
   const test = { ...current, matrix: current.matrix };
   while (!collides(test, grid)) { test.y++; }
   test.y--;
@@ -489,7 +591,7 @@ function gameOver() {
   if (!gameRunning) return;
   gameRunning = false;
   sfx('lose');
-  if (gameLoopId) { clearInterval(gameLoopId); gameLoopId = null; }
+  if (gameLoopId) { cancelAnimationFrame(gameLoopId); gameLoopId = null; }
   finalScore.textContent = score;
   finalLines.textContent = lines;
   let isNewHigh = false;
@@ -512,6 +614,12 @@ function resetGame() {
   level = 1;
   holdType = null;
   canHold = true;
+  particles = [];
+  shake = 0;
+  keys.left = keys.right = false;
+  heldDir = 0;
+  shiftTimer = 0;
+  lastFrame = 0;
   nextType = pullFromBag();
   updateHUD();
   drawAll();
@@ -522,6 +630,11 @@ function drawBoard() {
   boardCtx.clearRect(0, 0, BOARD_W, BOARD_H);
   boardCtx.fillStyle = '#0d0d1a';
   boardCtx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+  boardCtx.save();
+  if (shake > 0.2 && !reducedMotion) {
+    boardCtx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
 
   // Grid lines
   boardCtx.strokeStyle = 'rgba(255,255,255,0.03)';
@@ -557,6 +670,35 @@ function drawBoard() {
     for (let y = 0; y < m.length; y++)
       for (let x = 0; x < m[y].length; x++)
         if (m[y][x]) drawBlock(boardCtx, current.x + x, current.y + y, SHAPES[current.type].color, false);
+  }
+
+  // Line-clear particles
+  for (const p of particles) {
+    boardCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    boardCtx.fillStyle = p.color;
+    boardCtx.shadowColor = p.color;
+    boardCtx.shadowBlur = 6;
+    boardCtx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+  }
+  boardCtx.globalAlpha = 1;
+  boardCtx.shadowBlur = 0;
+  boardCtx.restore();
+
+  if (gamePaused && gameRunning) {
+    boardCtx.save();
+    boardCtx.fillStyle = 'rgba(13,13,26,0.72)';
+    boardCtx.fillRect(0, 0, BOARD_W, BOARD_H);
+    boardCtx.fillStyle = '#00ffff';
+    boardCtx.font = 'bold 28px sans-serif';
+    boardCtx.textAlign = 'center';
+    boardCtx.shadowColor = '#00ffff';
+    boardCtx.shadowBlur = 14;
+    boardCtx.fillText('PAUSED', BOARD_W / 2, BOARD_H / 2);
+    boardCtx.shadowBlur = 0;
+    boardCtx.fillStyle = '#888';
+    boardCtx.font = '13px sans-serif';
+    boardCtx.fillText('Press P or tap pause to resume', BOARD_W / 2, BOARD_H / 2 + 26);
+    boardCtx.restore();
   }
 }
 
@@ -606,21 +748,51 @@ function drawAll() {
 // ─── Game Loop ──────────────────────────────────────────────────────────────
 function gameLoop(now) {
   if (!gameRunning || gamePaused) return;
-  if (now - lastDrop >= getFallInterval()) {
-    lastDrop = now;
-    if (!move(0, 1)) { /* locked inside move */ }
+  const dt = Math.min(50, lastFrame ? now - lastFrame : 16);
+  lastFrame = now;
+
+  // Horizontal auto-shift (DAS/ARR)
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir !== 0) {
+    if (dir !== heldDir) {
+      heldDir = dir;
+      move(dir, 0);
+      shiftTimer = dasMs;
+    } else {
+      shiftTimer -= dt;
+      while (shiftTimer <= 0) {
+        if (!move(heldDir, 0, true)) break;
+        shiftTimer += arrMs;
+      }
+      if (shiftTimer <= 0) shiftTimer = arrMs;
+    }
+  } else {
+    heldDir = 0;
   }
-  if (gameRunning) gameLoopId = requestAnimationFrame(gameLoop);
+
+  if (gameRunning && now - lastDrop >= getFallInterval()) {
+    lastDrop = now;
+    move(0, 1, true);
+  }
+
+  updateEffects(dt);
+  if (gameRunning) {
+    drawAll();
+    gameLoopId = requestAnimationFrame(gameLoop);
+  }
 }
 
 function startGame() {
+  if (gameLoopId) { cancelAnimationFrame(gameLoopId); gameLoopId = null; }
   resetGame();
   startOverlay.classList.remove('active');
   gameOverOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
+  autoPaused = false;
   if (!spawnNext()) return;
   lastDrop = performance.now();
+  lastFrame = 0;
   drawAll();
   gameLoopId = requestAnimationFrame(gameLoop);
 }
@@ -629,10 +801,14 @@ function togglePause() {
   if (!gameRunning) return;
   gamePaused = !gamePaused;
   autoPaused = false;
+  keys.left = keys.right = false;
+  heldDir = 0;
   if (!gamePaused) {
     lastDrop = performance.now();
+    lastFrame = 0;
     gameLoopId = requestAnimationFrame(gameLoop);
   }
+  drawAll();
 }
 
 // Pause automatically when the tab loses focus; resume when it returns.
@@ -652,14 +828,33 @@ document.addEventListener('keydown', (e) => {
   }
   if (gamePaused) return;
   switch (e.key) {
-    case 'ArrowLeft': case 'a': case 'A': e.preventDefault(); move(-1, 0); break;
-    case 'ArrowRight': case 'd': case 'D': e.preventDefault(); move(1, 0); break;
+    case 'ArrowLeft': case 'a': case 'A': e.preventDefault(); keys.left = true; break;
+    case 'ArrowRight': case 'd': case 'D': e.preventDefault(); keys.right = true; break;
     case 'ArrowDown': case 's': case 'S': e.preventDefault(); move(0, 1); lastDrop = performance.now(); break;
-    case 'ArrowUp': case 'w': case 'W': e.preventDefault(); rotate(); break;
+    case 'ArrowUp': case 'w': case 'W': e.preventDefault(); rotate(1); break;
+    case 'z': case 'Z': e.preventDefault(); rotate(-1); break;
+    case 'x': case 'X': e.preventDefault(); rotate(2); break;
     case ' ': e.preventDefault(); hardDrop(); break;
     case 'c': case 'C': e.preventDefault(); hold(); break;
   }
   drawBoard();
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+});
+window.addEventListener('blur', () => { keys.left = keys.right = false; });
+
+// Tuning sliders: DAS / ARR
+dasSlider.addEventListener('input', () => {
+  dasMs = parseInt(dasSlider.value, 10) || 150;
+  try { localStorage.setItem('mg_tetris_das', String(dasMs)); } catch (e) { /* storage unavailable */ }
+  updateTuningUI();
+});
+arrSlider.addEventListener('input', () => {
+  arrMs = parseInt(arrSlider.value, 10) || 40;
+  try { localStorage.setItem('mg_tetris_arr', String(arrMs)); } catch (e) { /* storage unavailable */ }
+  updateTuningUI();
 });
 
 document.getElementById('startBtn').addEventListener('click', startGame);
@@ -677,10 +872,63 @@ function touchAction(btnId, down, up) {
 
 touchAction('touchLeft',   () => { if (gameRunning && !gamePaused) { move(-1, 0); drawBoard(); } });
 touchAction('touchRight',  () => { if (gameRunning && !gamePaused) { move(1, 0); drawBoard(); } });
-touchAction('touchRotate', () => { if (gameRunning && !gamePaused) { rotate(); drawBoard(); } });
+touchAction('touchRotate', () => { if (gameRunning && !gamePaused) { rotate(1); drawBoard(); } });
+touchAction('touchRotateCCW', () => { if (gameRunning && !gamePaused) { rotate(-1); drawBoard(); } });
+touchAction('touchRotate180', () => { if (gameRunning && !gamePaused) { rotate(2); drawBoard(); } });
 touchAction('touchDown',   () => { if (gameRunning && !gamePaused) { move(0, 1); lastDrop = performance.now(); drawBoard(); } });
 touchAction('touchHard',   () => { if (gameRunning && !gamePaused) { hardDrop(); } });
 touchAction('touchPause',  () => { togglePause(); });
+
+// Touch swipe gestures on the board: drag horizontally to move, drag down to soft drop,
+// tap to rotate CW, quick swipe up to hard drop.
+let swipe = null;
+boardCanvas.addEventListener('touchstart', (e) => {
+  if (!gameRunning || gamePaused) return;
+  e.preventDefault();
+  const t = e.touches[0];
+  swipe = { x: t.clientX, y: t.clientY, lastX: t.clientX, lastY: t.clientY, time: performance.now(), moved: false };
+}, { passive: false });
+boardCanvas.addEventListener('touchmove', (e) => {
+  if (!swipe || !gameRunning || gamePaused) return;
+  e.preventDefault();
+  const t = e.touches[0];
+  const rect = boardCanvas.getBoundingClientRect();
+  const thresh = Math.max(18, rect.width / COLS * 0.75);
+  let dx = t.clientX - swipe.lastX;
+  while (Math.abs(dx) >= thresh) {
+    const dir = dx > 0 ? 1 : -1;
+    move(dir, 0);
+    swipe.lastX += dir * thresh;
+    dx -= dir * thresh;
+    swipe.moved = true;
+  }
+  let dy = t.clientY - swipe.lastY;
+  const activePiece = current;
+  while (dy >= thresh * 1.2) {
+    if (current !== activePiece) break; // locked and spawned a new piece mid-gesture
+    move(0, 1);
+    lastDrop = performance.now();
+    swipe.lastY += thresh * 1.2;
+    dy -= thresh * 1.2;
+    swipe.moved = true;
+    if (current !== activePiece) break;
+  }
+  drawBoard();
+}, { passive: false });
+boardCanvas.addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  const dur = performance.now() - swipe.time;
+  if (!swipe.moved && dur < 300 && Math.hypot(dx, dy) < 14) {
+    if (gameRunning && !gamePaused) { rotate(1); drawBoard(); }
+  } else if (dy < -40 && Math.abs(dy) > Math.abs(dx) && dur < 350) {
+    if (gameRunning && !gamePaused) hardDrop();
+  }
+  swipe = null;
+}, { passive: false });
+boardCanvas.addEventListener('touchcancel', () => { swipe = null; });
 
 // ─── Initial draw ───────────────────────────────────────────────────────────
 resetGame();

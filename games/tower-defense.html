@@ -57,6 +57,8 @@
   .btn-restart:hover { box-shadow: 0 0 24px rgba(255,102,0,0.5); }
   .btn-skip { background: #1a1a2e; color: #aaa; }
   .btn-skip:hover { background: #2a2a3e; color: #eee; }
+  .btn-speed { background: #4488ff; color: #0a0a12; box-shadow: 0 0 16px rgba(68,136,255,0.3); }
+  .btn-speed:hover { box-shadow: 0 0 24px rgba(68,136,255,0.5); }
   .btn-sell { background: #3a1230; color: #ff66cc; border: 1px solid #ff66cc55; }
 
   .toolbar {
@@ -145,7 +147,7 @@
       <h2 class="start-title">▶ Tower Defense</h2>
       <p class="help">Click a tower below, then click a highlighted spot to place it.</p>
       <p class="help">Click a tower on the field to upgrade or sell it.</p>
-      <div class="final-score" style="margin-bottom:14px;color:#666;font-size:0.8rem;">Survive all 20 waves!</div>
+      <div class="final-score" style="margin-bottom:14px;color:#666;font-size:0.8rem;">Survive all 20 waves — then continue in Endless mode!</div>
       <button class="btn btn-start" id="startBtn">Start Game</button>
     </div>
 
@@ -160,6 +162,7 @@
       <h2 class="win-title">Victory!</h2>
       <div class="final-score">You defended all 20 waves!</div>
       <div class="final-score">Enemies Killed: <span id="winKills">0</span></div>
+      <button class="btn btn-speed" id="endlessBtn" style="margin-bottom:8px;">♾ Continue Endless</button>
       <button class="btn btn-restart" id="restartBtn2">Play Again</button>
     </div>
   </div>
@@ -180,6 +183,7 @@
     <div class="td-btn" data-type="frost" id="tb-frost">❄ Frost<span class="cost">$60</span></div>
     <div class="td-btn" data-type="sniper" id="tb-sniper">🎯 Sniper<span class="cost">$100</span></div>
     <div class="td-btn" data-type="cannon" id="tb-cannon">💥 Cannon<span class="cost">$140</span></div>
+    <div class="td-btn" data-type="poison" id="tb-poison">☠ Poison<span class="cost">$120</span></div>
     <button class="btn btn-sell td-btn" id="sellBtn" title="Switch to sell/upgrade select mode">💲 Sell/Upgrade</button>
   </div>
 
@@ -188,16 +192,18 @@
     <button id="touchFrost" class="touch-btn">❄</button>
     <button id="touchSniper" class="touch-btn">🎯</button>
     <button id="touchCannon" class="touch-btn">💥</button>
+    <button id="touchPoison" class="touch-btn">☠</button>
     <button id="touchSell" class="touch-btn">💲</button>
   </div>
 
   <div class="controls">
     <button class="btn btn-skip" id="skipBtn">Start Wave ▶</button>
+    <button class="btn btn-speed" id="speedBtn">⏩ Speed 1×</button>
   </div>
 
   <div class="info-bar">
     Place towers on free cells to block the path of advancing enemies. Upgrade towers by clicking them.
-    <kbd>1-4</kbd> select tower · <kbd>S</kbd> sell mode · <kbd>Space</kbd> launch wave conductor-like
+    <kbd>1-5</kbd> select tower · <kbd>S</kbd> sell mode · <kbd>F</kbd> speed · <kbd>Space</kbd> launch wave
   </div>
 </div>
 
@@ -216,6 +222,7 @@ const TOWERS = {
   frost:  { name: 'Frost',  cost: 60,  range: 100, damage: 5,  rate: 0.5,  color: '#4488ff', slow: 0.5 },
   sniper: { name: 'Sniper', cost: 100, range: 220, damage: 40, rate: 0.6,  color: '#ffcc00' },
   cannon: { name: 'Cannon', cost: 140, range: 130, damage: 30, rate: 0.4,  color: '#ff6600', splash: 40 },
+  poison: { name: 'Poison', cost: 120, range: 130, damage: 6,  rate: 0.8,  color: '#88ff44', poison: 8 },
 };
 const UPGRADE_COST = 80;
 const MAX_LEVEL = 3;
@@ -237,6 +244,8 @@ const startOverlay = document.getElementById('startOverlay');
 const gameOverOverlay = document.getElementById('gameOverOverlay');
 const winOverlay = document.getElementById('winOverlay');
 const toolbar = document.getElementById('toolbar');
+const speedBtn = document.getElementById('speedBtn');
+const endlessBtn = document.getElementById('endlessBtn');
 
 // ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
 let sfxCtx = null;
@@ -266,11 +275,19 @@ function sfx(type) {
 
 // ─── Path geometry (pixel waypoints) ────────────────────────────────────────
 let pathPoints = [];
+let pathCum = [];
 function buildPath() {
   pathPoints = [];
+  pathCum = [0];
   for (let i = 0; i < PATH_CELLS.length; i++) {
     const [cx, cy] = PATH_CELLS[i];
     pathPoints.push({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 });
+    if (i > 0) {
+      pathCum.push(pathCum[i - 1] + Math.hypot(
+        pathPoints[i].x - pathPoints[i - 1].x,
+        pathPoints[i].y - pathPoints[i - 1].y
+      ));
+    }
   }
 }
 buildPath();
@@ -299,9 +316,36 @@ let enemies = [];
 let projectiles = [];
 let waveQueue = [];
 let spawnTimer = 0;
-let interWaveTimer = 0;
 let selectedTower = null;
 let lastTime = 0;
+let gameSpeed = 1;
+try {
+  const savedSpeed = parseInt(localStorage.getItem('mg_tower_defense_speed') || '1', 10);
+  if ([1, 2, 3].includes(savedSpeed)) gameSpeed = savedSpeed;
+} catch (e) { /* storage unavailable */ }
+let endless = false;
+let bannerText = '';
+let bannerTimer = 0;
+
+function showBanner(text, seconds = 2.4) {
+  bannerText = text;
+  bannerTimer = seconds;
+}
+
+function updateSpeedButton() {
+  speedBtn.textContent = `⏩ Speed ${gameSpeed}×`;
+}
+
+function cycleSpeed() {
+  gameSpeed = gameSpeed === 1 ? 2 : gameSpeed === 2 ? 3 : 1;
+  try { localStorage.setItem('mg_tower_defense_speed', String(gameSpeed)); } catch (e) { /* storage unavailable */ }
+  updateSpeedButton();
+  sfx('move');
+}
+
+function updateWaveDisplay() {
+  waveDisplay.textContent = endless ? wave + '/∞' : wave + '/' + TOTAL_WAVES;
+}
 
 // ─── Tower / Enemy / Projectile helpers ─────────────────────────────────────
 function isPathCell(x, y) { return pathCellsSet.has(x + ',' + y); }
@@ -326,6 +370,16 @@ function updateToolbar() {
 }
 
 // ─── Waves ──────────────────────────────────────────────────────────────────
+function makeBoss(w) {
+  if (w % 20 === 0) {
+    return { name: 'Overlord', hpMult: 2.4, speed: 28, reward: 60 + w * 4, bonusGold: 150, bonusLives: 2, armor: 0.85, color: '#ff4466', radius: 22 };
+  }
+  if (w % 10 === 0) {
+    return { name: 'Juggernaut', hpMult: 2.1, speed: 26, reward: 50 + w * 4, bonusGold: 80, armor: 0.75, color: '#ffcc00', radius: 20 };
+  }
+  return { name: 'Warlord', hpMult: 1.5, speed: 35, reward: 30 + w * 3, bonusGold: 30, color: '#ff8800', radius: 18 };
+}
+
 function buildWave(w) {
   const queue = [];
   const count = 5 + w * 2;
@@ -339,13 +393,21 @@ function buildWave(w) {
     queue.push({ dist: TOTAL_PATH_LENGTH, hp: Math.floor(hp), maxHp: Math.floor(hp), speed: Math.min(160, speed), type, reward: 4 + Math.floor(w / 4) });
   }
   if (hasBoss) {
-    // Boss: big HP, slow, high reward — spawns at the front of the wave
+    const b = makeBoss(w);
+    const bossHp = Math.floor((60 + w * 45) * b.hpMult);
     queue.unshift({
       dist: TOTAL_PATH_LENGTH,
-      hp: Math.floor((60 + w * 45) * 1.5),
-      maxHp: Math.floor((60 + w * 45) * 1.5),
-      speed: 35, type: 'boss',
-      reward: 30 + w * 3,
+      hp: bossHp,
+      maxHp: bossHp,
+      speed: b.speed,
+      type: 'boss',
+      reward: b.reward,
+      bonusGold: b.bonusGold,
+      bonusLives: b.bonusLives || 0,
+      armor: b.armor || 1,
+      color: b.color,
+      radius: b.radius,
+      name: b.name,
     });
   }
   // stagger spawns
@@ -353,9 +415,9 @@ function buildWave(w) {
 }
 
 function startWave() {
-  if (!gameRunning || spawning || wave >= TOTAL_WAVES) return;
+  if (!gameRunning || spawning || (!endless && wave >= TOTAL_WAVES)) return;
   wave++;
-  waveDisplay.textContent = wave + '/' + TOTAL_WAVES;
+  updateWaveDisplay();
   waveQueue = buildWave(wave);
   spawning = true;
 }
@@ -375,10 +437,11 @@ function updateWave(dt) {
   if (waveQueue.length === 0 && enemies.length === 0) {
     spawning = false;
     sfx('clear');
-    if (wave >= TOTAL_WAVES) { winGame(); }
+    if (!endless && wave >= TOTAL_WAVES) { winGame(); }
     else {
       gold += 25 + wave * 5;
       updateHUD();
+      if (endless && wave % 5 === 0) showBanner(`Wave ${wave} cleared!`, 1.6);
     }
   }
 }
@@ -414,10 +477,17 @@ function sellTower(t) {
 }
 
 function damageEnemy(e, dmg, k) {
-  e.hp -= dmg;
+  const actual = e.armor ? dmg * e.armor : dmg;
+  e.hp -= actual;
   if (e.hp <= 0) {
     k.kills++;
-    gold += e.reward;
+    const reward = e.reward + (e.bonusGold || 0);
+    gold += reward;
+    if (e.bonusLives) lives = Math.min(START_LIVES + 10, lives + e.bonusLives);
+    if (e.name) {
+      showBanner(`${e.name} destroyed! +${reward} gold${e.bonusLives ? ' · +' + e.bonusLives + ' lives' : ''}`, 2.4);
+      sfx('win');
+    }
     enemies = enemies.filter(x => x !== e);
   }
 }
@@ -433,11 +503,11 @@ function updateTowers(dt) {
     for (const e of enemies) {
       const d = Math.hypot(e.x - (t.x * CELL + CELL / 2), e.y - (t.y * CELL + CELL / 2));
       if (d > range) continue;
-      // Progress along the path: waypoints completed + fraction toward the next one.
-      const wp = pathPoints[e.waypoint];
-      const progress = wp
-        ? e.waypoint * CELL + (CELL - Math.hypot(e.x - wp.x, e.y - wp.y))
-        : e.waypoint * CELL;
+      // Progress along the path: cumulative segment length + distance from the previous waypoint.
+      const prev = pathPoints[e.waypoint - 1];
+      const progress = prev
+        ? (pathCum[e.waypoint - 1] || 0) + Math.hypot(e.x - prev.x, e.y - prev.y)
+        : (pathCum[e.waypoint] || 0);
       if (progress > bestProgress) { bestProgress = progress; target = e; }
     }
     if (!target) continue;
@@ -447,7 +517,7 @@ function updateTowers(dt) {
     if (def.splash) {
       projectiles.push({ x: t.x * CELL + CELL / 2, y: t.y * CELL + CELL / 2, target, speed: 320, dmg, splash: def.splash, color: def.color, type: t.type });
     } else {
-      projectiles.push({ x: t.x * CELL + CELL / 2, y: t.y * CELL + CELL / 2, target, speed: 420, dmg, slow: def.slow, color: def.color, type: t.type });
+      projectiles.push({ x: t.x * CELL + CELL / 2, y: t.y * CELL + CELL / 2, target, speed: 420, dmg, slow: def.slow, poison: def.poison ? def.poison * bonus : 0, color: def.color, type: t.type });
     }
   }
 }
@@ -469,8 +539,17 @@ function updateProjectiles(dt) {
           }
         }
       } else {
-        damageEnemy(p.target, p.dmg, ctx2);
-        if (p.slow && p.target) { p.target.slowTimer = 2; }
+        const target = p.target;
+        damageEnemy(target, p.dmg, ctx2);
+        if (target && target.hp > 0) {
+          if (p.slow) target.slowTimer = 2;
+          if (p.poison) {
+            const fresh = !(target.poisonTime > 0);
+            target.poisonTime = Math.max(target.poisonTime || 0, 4);
+            target.poisonDps = Math.max(target.poisonDps || 0, p.poison);
+            if (fresh) target.poisonTick = 0.5;
+          }
+        }
       }
       kills += ctx2.kills;
       updateHUD();
@@ -486,6 +565,18 @@ function updateProjectiles(dt) {
 function updateEnemies(dt) {
   const dead = [];
   for (const e of enemies) {
+    if (e.poisonTime > 0) {
+      e.poisonTime -= dt;
+      e.poisonTick = (e.poisonTick || 0) - dt;
+      if (e.poisonTick <= 0) {
+        e.poisonTick = 0.5;
+        const dotCtx = { kills: 0 };
+        damageEnemy(e, e.poisonDps * 0.5, dotCtx);
+        if (dotCtx.kills) { kills += dotCtx.kills; updateHUD(); }
+        if (e.hp <= 0) continue;
+      }
+      if (e.poisonTime <= 0) { e.poisonTime = 0; e.poisonDps = 0; }
+    }
     let speed = e.speed;
     if (e.slowTimer > 0) { e.slowTimer -= dt; speed *= 0.5; }
     // move toward next waypoint
@@ -534,6 +625,9 @@ function winGame() {
 }
 
 function resetGame() {
+  endless = false;
+  bannerText = '';
+  bannerTimer = 0;
   gold = START_GOLD;
   lives = START_LIVES;
   wave = 0;
@@ -545,8 +639,9 @@ function resetGame() {
   spawning = false;
   selectedType = null;
   selectedTower = null;
-  waveDisplay.textContent = '0/' + TOTAL_WAVES;
+  updateWaveDisplay();
   updateHUD();
+  updateSpeedButton();
   draw();
 }
 
@@ -621,16 +716,24 @@ function draw() {
 
   // Enemies
   for (const e of enemies) {
-    let col = e.type === 'fast' ? '#ffcc00' : (e.type === 'tank' ? '#ff4466' : (e.type === 'boss' ? '#ff8800' : '#66ff88'));
+    const isBoss = e.type === 'boss';
+    let col = e.color || (e.type === 'fast' ? '#ffcc00' : (e.type === 'tank' ? '#ff4466' : (isBoss ? '#ff8800' : '#66ff88')));
     if (e.slowTimer > 0) col = '#4488ff';
+    const r = e.radius || (isBoss ? 17 : 11);
     ctx.fillStyle = col;
-    ctx.shadowColor = col; ctx.shadowBlur = e.type === 'boss' ? 24 : 10;
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.type === 'boss' ? 17 : 11, 0, Math.PI*2); ctx.fill();
+    ctx.shadowColor = col; ctx.shadowBlur = isBoss ? 24 : 10;
+    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI*2); ctx.fill();
     ctx.shadowBlur = 0;
+    if (e.poisonTime > 0) {
+      ctx.strokeStyle = '#88ff44'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r + 4, 0, Math.PI*2); ctx.stroke();
+    }
     // health bar
+    const bw = isBoss ? 36 : 24;
     const pct = Math.max(0, e.hp / e.maxHp);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(e.x-12, e.y-22, 24, 4);
-    ctx.fillStyle = '#ff4466'; ctx.fillRect(e.x-12, e.y-22, 24*pct, 4);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(e.x - bw / 2, e.y - r - 9, bw, 4);
+    ctx.fillStyle = e.armor && e.armor < 1 ? '#ffcc00' : '#ff4466';
+    ctx.fillRect(e.x - bw / 2, e.y - r - 9, bw * pct, 4);
   }
 
   // Projectiles
@@ -645,14 +748,33 @@ function draw() {
     ctx.fillText('Incoming: ' + waveQueue.length, W-12, 22);
     ctx.textAlign = 'left';
   }
+
+  // Banner (boss rewards / endless milestones)
+  if (bannerTimer > 0 && bannerText) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, bannerTimer);
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    const bw = ctx.measureText(bannerText).width + 26;
+    ctx.fillStyle = 'rgba(10,10,18,0.85)';
+    ctx.fillRect(W / 2 - bw / 2, 8, bw, 26);
+    ctx.strokeStyle = '#ffcc00';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W / 2 - bw / 2, 8, bw, 26);
+    ctx.fillStyle = '#ffcc00';
+    ctx.fillText(bannerText, W / 2, 26);
+    ctx.restore();
+  }
 }
 
 // ─── Loop ───────────────────────────────────────────────────────────────────
 function loop(now) {
   if (!gameRunning) return;
   if (gamePaused) { requestAnimationFrame(loop); return; }
-  const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
   lastTime = now;
+  if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - rawDt);
+  const dt = rawDt * gameSpeed;
   updateWave(dt);
   updateTowers(dt);
   updateProjectiles(dt);
@@ -668,7 +790,9 @@ function startGame() {
   winOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
+  autoPaused = false;
   lastTime = performance.now();
+  updateSpeedButton();
   requestAnimationFrame(loop);
 }
 
@@ -700,6 +824,21 @@ document.getElementById('sellBtn').addEventListener('click', () => {
   updateToolbar(); draw();
 });
 document.getElementById('skipBtn').addEventListener('click', () => { startWave(); draw(); });
+speedBtn.addEventListener('click', cycleSpeed);
+endlessBtn.addEventListener('click', () => {
+  if (gameRunning) return;
+  endless = true;
+  winOverlay.classList.remove('active');
+  gameOverOverlay.classList.remove('active');
+  gameRunning = true;
+  gamePaused = false;
+  autoPaused = false;
+  lastTime = performance.now();
+  updateWaveDisplay();
+  showBanner('Endless mode!', 2);
+  sfx('clear');
+  requestAnimationFrame(loop);
+});
 
 canvas.addEventListener('click', (e) => {
   if (!gameRunning) return;
@@ -733,7 +872,12 @@ canvas.addEventListener('click', (e) => {
 
 // keyboard shortcuts
 document.addEventListener('keydown', (e) => {
-  const map = { '1':'gun', '2':'frost', '3':'sniper', '4':'cannon', 's':'sell' };
+  if (e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    if (gameRunning && !gamePaused) cycleSpeed();
+    return;
+  }
+  const map = { '1':'gun', '2':'frost', '3':'sniper', '4':'cannon', '5':'poison', 's':'sell' };
   if (map[e.key.toLowerCase()]) {
     selectedTower = null;
     selectedType = selectedType === map[e.key.toLowerCase()] ? null : map[e.key.toLowerCase()];
@@ -755,7 +899,7 @@ function touchAction(btnId, down, up) {
   el.addEventListener('touchcancel',(e) => { e.preventDefault(); if (up) up(); }, { passive: false });
 }
 
-const touchMap = { touchGun: 'gun', touchFrost: 'frost', touchSniper: 'sniper', touchCannon: 'cannon', touchSell: 'sell' };
+const touchMap = { touchGun: 'gun', touchFrost: 'frost', touchSniper: 'sniper', touchCannon: 'cannon', touchPoison: 'poison', touchSell: 'sell' };
 for (const [id, type] of Object.entries(touchMap)) {
   touchAction(id, () => {
     selectedTower = null;
@@ -765,6 +909,7 @@ for (const [id, type] of Object.entries(touchMap)) {
 }
 
 // Initial draw
+updateSpeedButton();
 updateHUD();
 draw();
 </script>
