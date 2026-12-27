@@ -131,6 +131,12 @@
   .btn-zoom:hover { box-shadow: 0 0 16px rgba(255,136,0,0.4); }
   .btn-export { background: #00cc88; color: #0a0a12; }
   .btn-export:hover { box-shadow: 0 0 16px rgba(0,204,136,0.4); }
+  .btn-history { background: #223355; color: #cfe0ff; }
+  .btn-history:hover { box-shadow: 0 0 16px rgba(34,51,85,0.6); }
+  .btn-julia { background: #cc00aa; color: #fff; }
+  .btn-julia:hover { box-shadow: 0 0 16px rgba(204,0,170,0.4); }
+  .btn-julia.active { background: #ff33cc; color: #12000e; }
+  .btn:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
 
   .controls-row {
     display: flex;
@@ -195,7 +201,7 @@
   <div class="hud-bar">
     <div class="hud-left">
       <div class="hud-pos">
-        <div class="hud-label">Center</div>
+        <div class="hud-label" id="centerLabel">Center</div>
         <div class="hud-value" id="posDisplay">0.0000 + 0.0000i</div>
       </div>
     </div>
@@ -214,6 +220,9 @@
   <div class="controls">
     <button class="btn btn-reset" id="resetBtn">⟲ Reset View</button>
     <button class="btn btn-colors" id="paletteBtn">🎨 Cycle Palette</button>
+    <button class="btn btn-julia" id="juliaBtn">🌀 Julia: Off</button>
+    <button class="btn btn-history" id="backBtn">◀ Back</button>
+    <button class="btn btn-history" id="forwardBtn">Forward ▶</button>
     <button class="btn btn-zoom" id="zoomInBtn">🔍 +</button>
     <button class="btn btn-zoom" id="zoomOutBtn">🔍 −</button>
     <button class="btn btn-export" id="exportBtn">⬇ PNG</button>
@@ -232,7 +241,7 @@
   </div>
 
   <div class="key-hint">
-    <kbd>Drag</kbd> pan · <kbd>Scroll</kbd> zoom · <kbd>Click</kbd> center+zoom · <kbd>R</kbd> reset · <kbd>P</kbd> palette · <kbd>+</kbd> <kbd>-</kbd> zoom
+    <kbd>Drag</kbd> pan · <kbd>Scroll</kbd> zoom · <kbd>Click</kbd> center+zoom · <kbd>R</kbd> reset · <kbd>P</kbd> palette · <kbd>J</kbd> Julia · <kbd>B</kbd> back · <kbd>F</kbd> forward · <kbd>+</kbd> <kbd>-</kbd> zoom
   </div>
 </div>
 
@@ -254,19 +263,25 @@ const exportBtn = document.getElementById('exportBtn');
 const iterSlider = document.getElementById('iterSlider');
 const iterValue = document.getElementById('iterValue');
 const colorSpeedSlider = document.getElementById('colorSpeedSlider');
+const backBtn = document.getElementById('backBtn');
+const forwardBtn = document.getElementById('forwardBtn');
+const juliaBtn = document.getElementById('juliaBtn');
+const centerLabel = document.getElementById('centerLabel');
 
 // ─── Viewport ───────────────────────────────────────────────────────────────
 // The Mandelbrot set spans roughly [-2.5, 1] on real, [-1.2, 1.2] on imag
-let view = {
-  minR: -2.5,
-  maxR: 1.0,
-  minI: -1.2,
-  maxI: 1.2,
-};
+const MANDEL_VIEW = { minR: -2.5, maxR: 1.0, minI: -1.2, maxI: 1.2 };
+const JULIA_VIEW = { minR: -2.0, maxR: 2.0, minI: -2.0, maxI: 2.0 };
+let view = { ...MANDEL_VIEW };
+let mode = 'mandelbrot';
+let juliaC = { r: -0.7, i: 0.27 };
+let savedMandelView = { ...MANDEL_VIEW };
+let savedJuliaView = { ...JULIA_VIEW };
 
 function getZoom() {
   const spanR = view.maxR - view.minR;
-  const initialSpan = 3.5; // -2.5 to 1.0
+  const base = mode === 'julia' ? JULIA_VIEW : MANDEL_VIEW;
+  const initialSpan = base.maxR - base.minR;
   return initialSpan / spanR;
 }
 
@@ -280,7 +295,9 @@ function getCenter() {
 function updateHUD() {
   const center = getCenter();
   const zoom = getZoom();
-  posDisplay.textContent = `${center.r.toFixed(6)} ${center.i >= 0 ? '+' : '-'} ${Math.abs(center.i).toFixed(6)}i`;
+  centerLabel.textContent = mode === 'julia' ? 'Julia c' : 'Center';
+  const shown = mode === 'julia' ? juliaC : center;
+  posDisplay.textContent = `${shown.r.toFixed(6)} ${shown.i >= 0 ? '+' : '-'} ${Math.abs(shown.i).toFixed(6)}i`;
   zoomDisplay.textContent = zoom >= 1e6
     ? `${(zoom / 1e6).toFixed(2)}M×`
     : zoom >= 1000
@@ -289,6 +306,65 @@ function updateHUD() {
   const maxIter = parseInt(iterSlider.value, 10);
   iterDisplay.textContent = maxIter;
   iterValue.textContent = maxIter;
+  juliaBtn.textContent = mode === 'julia' ? '🌀 Julia: On' : '🌀 Julia: Off';
+  juliaBtn.classList.toggle('active', mode === 'julia');
+}
+
+// ─── View history ───────────────────────────────────────────────────────────
+const history = { stack: [], index: -1 };
+const HISTORY_LIMIT = 50;
+
+function snapshot() {
+  return { mode, juliaC: { ...juliaC }, view: { ...view } };
+}
+
+function updateHistoryButtons() {
+  backBtn.disabled = history.index <= 0;
+  forwardBtn.disabled = history.index >= history.stack.length - 1;
+}
+
+function pushHistory() {
+  const snap = snapshot();
+  const current = history.stack[history.index];
+  if (current && JSON.stringify(current) === JSON.stringify(snap)) return;
+  history.stack = history.stack.slice(0, history.index + 1);
+  history.stack.push(snap);
+  if (history.stack.length > HISTORY_LIMIT) history.stack.shift();
+  history.index = history.stack.length - 1;
+  updateHistoryButtons();
+}
+
+function restoreSnapshot(snap) {
+  mode = snap.mode;
+  juliaC = { ...snap.juliaC };
+  view = { ...snap.view };
+  updateHUD();
+  render();
+}
+
+function historyStep(delta) {
+  const idx = history.index + delta;
+  if (idx < 0 || idx >= history.stack.length) return;
+  history.index = idx;
+  restoreSnapshot(history.stack[idx]);
+  updateHistoryButtons();
+}
+
+function toggleJulia() {
+  if (mode === 'julia') {
+    savedJuliaView = { ...view };
+    mode = 'mandelbrot';
+    view = { ...savedMandelView };
+  } else {
+    savedMandelView = { ...view };
+    const center = getCenter();
+    juliaC = { r: center.r, i: center.i };
+    mode = 'julia';
+    view = { ...savedJuliaView };
+  }
+  updateHUD();
+  render();
+  pushHistory();
 }
 
 // ─── Rendering State ────────────────────────────────────────────────────────
@@ -339,18 +415,10 @@ let currentPaletteIdx = 0;
 let currentPalette = PALETTES[0].colors;
 
 // ─── Mandelbrot Computation ─────────────────────────────────────────────────
-function mandelbrot(cr, ci, maxIter) {
-  let zr = 0, zi = 0;
-  let zr2 = 0, zi2 = 0;
+function escapeValue(zrInit, ziInit, cr, ci, maxIter) {
+  let zr = zrInit, zi = ziInit;
+  let zr2 = zr * zr, zi2 = zi * zi;
   let iter = 0;
-
-  // Pre-escape check for the main cardioid and bulb for speed
-  // Period-2 bulb
-  const p = Math.sqrt((cr - 0.25) * (cr - 0.25) + ci * ci);
-  if (cr < p - 2 * p * p + 0.25) return -1;
-  // Main cardioid
-  const q = (cr + 1) * (cr + 1) + ci * ci;
-  if (q < 0.0625) return -1;
 
   for (; iter < maxIter; iter++) {
     zi = 2 * zr * zi + ci;
@@ -366,6 +434,21 @@ function mandelbrot(cr, ci, maxIter) {
   const log_zn = Math.log(zr2 + zi2) / 2;
   const nu = Math.log(log_zn / Math.LN2) / Math.LN2;
   return iter + 1 - nu;
+}
+
+function mandelbrot(cr, ci, maxIter) {
+  // Pre-escape check for the main cardioid and bulb for speed
+  // Period-2 bulb
+  const p = Math.sqrt((cr - 0.25) * (cr - 0.25) + ci * ci);
+  if (cr < p - 2 * p * p + 0.25) return -1;
+  // Main cardioid
+  const q = (cr + 1) * (cr + 1) + ci * ci;
+  if (q < 0.0625) return -1;
+  return escapeValue(0, 0, cr, ci, maxIter);
+}
+
+function julia(pxr, pxi, cr, ci, maxIter) {
+  return escapeValue(pxr, pxi, cr, ci, maxIter);
 }
 
 function getColor(smoothIter, maxIter, palette, colorSpeed) {
@@ -403,11 +486,15 @@ function render() {
   const maxIter = parseInt(iterSlider.value, 10);
   const colorSpeed = parseInt(colorSpeedSlider.value, 10);
   const palette = currentPalette;
+  // Capture render parameters so a queued view/mode change doesn't mix rows
+  const renderView = { ...view };
+  const renderMode = mode;
+  const renderJuliaC = { ...juliaC };
   const imgData = ctx.createImageData(W, H);
   const data = imgData.data;
 
-  const spanR = view.maxR - view.minR;
-  const spanI = view.maxI - view.minI;
+  const spanR = renderView.maxR - renderView.minR;
+  const spanI = renderView.maxI - renderView.minI;
 
   // Render in chunks for responsiveness
   const chunkSize = 30;
@@ -418,9 +505,11 @@ function render() {
 
     for (let py = y; py < endY; py++) {
       for (let px = 0; px < W; px++) {
-        const cr = view.minR + (px / W) * spanR;
-        const ci = view.minI + (py / H) * spanI;
-        const smoothIter = mandelbrot(cr, ci, maxIter);
+        const cr = renderView.minR + (px / W) * spanR;
+        const ci = renderView.minI + (py / H) * spanI;
+        const smoothIter = renderMode === 'julia'
+          ? julia(cr, ci, renderJuliaC.r, renderJuliaC.i, maxIter)
+          : mandelbrot(cr, ci, maxIter);
         const [r, g, b] = getColor(smoothIter, maxIter, palette, colorSpeed);
         const idx = (py * W + px) * 4;
         data[idx]     = r;
@@ -454,6 +543,7 @@ function render() {
 let isDragging = false;
 let dragStartX = 0, dragStartY = 0;
 let dragViewMinR = 0, dragViewMaxR = 0, dragViewMinI = 0, dragViewMaxI = 0;
+let dragMoved = false;
 
 function pixelToComplex(px, py) {
   const spanR = view.maxR - view.minR;
@@ -479,6 +569,7 @@ function zoomAt(px, py, factor) {
 
   updateHUD();
   render();
+  pushHistory();
 }
 
 function zoomToRect(x1, y1, x2, y2) {
@@ -492,6 +583,7 @@ function zoomToRect(x1, y1, x2, y2) {
 
   updateHUD();
   render();
+  pushHistory();
 }
 
 // ─── Mouse Events ───────────────────────────────────────────────────────────
@@ -499,8 +591,9 @@ function getCanvasPos(e) {
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const touch = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches[0]);
+  const clientX = touch ? touch.clientX : e.clientX;
+  const clientY = touch ? touch.clientY : e.clientY;
   return {
     x: (clientX - rect.left) * scaleX,
     y: (clientY - rect.top) * scaleY,
@@ -516,12 +609,15 @@ canvas.addEventListener('mousedown', (e) => {
   dragViewMaxR = view.maxR;
   dragViewMinI = view.minI;
   dragViewMaxI = view.maxI;
+  dragMoved = false;
   canvas.classList.add('zooming');
 });
 
 canvas.addEventListener('mousemove', (e) => {
   if (!isDragging) return;
   const pos = getCanvasPos(e);
+  // Ignore sub-5px jitter so micro-drags don't pan or push near-duplicate history.
+  if (!dragMoved && Math.hypot(pos.x - dragStartX, pos.y - dragStartY) < 5) return;
   const dx = (pos.x - dragStartX) / W;
   const dy = (pos.y - dragStartY) / H;
   const spanR = dragViewMaxR - dragViewMinR;
@@ -530,6 +626,7 @@ canvas.addEventListener('mousemove', (e) => {
   view.maxR = dragViewMaxR - dx * spanR;
   view.minI = dragViewMinI - dy * spanI;
   view.maxI = dragViewMaxI - dy * spanI;
+  dragMoved = true;
   // Live preview with low-res render
   render();
 });
@@ -537,12 +634,15 @@ canvas.addEventListener('mousemove', (e) => {
 canvas.addEventListener('mouseup', (e) => {
   const pos = getCanvasPos(e);
   const dist = Math.hypot(pos.x - dragStartX, pos.y - dragStartY);
+  const wasDragging = isDragging;
   isDragging = false;
   canvas.classList.remove('zooming');
 
   if (dist < 5) {
     // Click — zoom in 2× at that point
     zoomAt(pos.x, pos.y, 0.5);
+  } else if (wasDragging && dragMoved) {
+    pushHistory();
   }
 });
 
@@ -561,9 +661,11 @@ canvas.addEventListener('wheel', (e) => {
 // ─── Touch Events ───────────────────────────────────────────────────────────
 let touchStartDist = 0;
 let touchStartView = null;
+let touchMoved = false;
 
 canvas.addEventListener('touchstart', (e) => {
   e.preventDefault();
+  touchMoved = false;
   if (e.touches.length === 1) {
     const pos = getCanvasPos(e);
     isDragging = true;
@@ -585,6 +687,7 @@ canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
   if (e.touches.length === 1 && isDragging) {
     const pos = getCanvasPos(e);
+    if (!touchMoved && Math.hypot(pos.x - dragStartX, pos.y - dragStartY) < 5) return;
     const dx = (pos.x - dragStartX) / W;
     const dy = (pos.y - dragStartY) / H;
     const spanR = dragViewMaxR - dragViewMinR;
@@ -593,6 +696,7 @@ canvas.addEventListener('touchmove', (e) => {
     view.maxR = dragViewMaxR - dx * spanR;
     view.minI = dragViewMinI - dy * spanI;
     view.maxI = dragViewMaxI - dy * spanI;
+    touchMoved = true;
     render();
   } else if (e.touches.length === 2 && touchStartView) {
     const t1 = e.touches[0], t2 = e.touches[1];
@@ -609,6 +713,7 @@ canvas.addEventListener('touchmove', (e) => {
     view.maxR = cR + (spanR / 2) * scale;
     view.minI = cI - (spanI / 2) * scale;
     view.maxI = cI + (spanI / 2) * scale;
+    touchMoved = true;
     render();
   }
 }, { passive: false });
@@ -616,13 +721,16 @@ canvas.addEventListener('touchmove', (e) => {
 canvas.addEventListener('touchend', (e) => {
   e.preventDefault();
   if (e.touches.length === 0) {
+    let clicked = false;
     if (isDragging) {
       const pos = getCanvasPos(e);
       const dist = Math.hypot(pos.x - dragStartX, pos.y - dragStartY);
-      if (dist < 5) {
+      if (dist < 5 && !touchMoved) {
         zoomAt(pos.x, pos.y, 0.5);
+        clicked = true;
       }
     }
+    if (!clicked && touchMoved) pushHistory();
     isDragging = false;
     touchStartView = null;
   }
@@ -630,21 +738,29 @@ canvas.addEventListener('touchend', (e) => {
 
 // ─── Keyboard ───────────────────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
   if (key === 'r') resetView();
   else if (key === 'p') cyclePalette();
+  else if (key === 'j') toggleJulia();
+  else if (key === 'b' || key === 'arrowleft') { e.preventDefault(); historyStep(-1); }
+  else if (key === 'f' || key === 'arrowright') { e.preventDefault(); historyStep(1); }
   else if (key === '=' || key === '+') { zoomInBtn.click(); e.preventDefault(); }
   else if (key === '-') { zoomOutBtn.click(); e.preventDefault(); }
 });
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 function resetView() {
-  view.minR = -2.5;
-  view.maxR = 1.0;
-  view.minI = -1.2;
-  view.maxI = 1.2;
+  if (mode === 'julia') {
+    view = { ...JULIA_VIEW };
+    savedJuliaView = { ...JULIA_VIEW };
+  } else {
+    view = { ...MANDEL_VIEW };
+    savedMandelView = { ...MANDEL_VIEW };
+  }
   updateHUD();
   render();
+  pushHistory();
 }
 
 function cyclePalette() {
@@ -656,12 +772,15 @@ function cyclePalette() {
 
 resetBtn.addEventListener('click', resetView);
 paletteBtn.addEventListener('click', cyclePalette);
+juliaBtn.addEventListener('click', toggleJulia);
+backBtn.addEventListener('click', () => historyStep(-1));
+forwardBtn.addEventListener('click', () => historyStep(1));
 zoomInBtn.addEventListener('click', () => zoomAt(W / 2, H / 2, 0.5));
 zoomOutBtn.addEventListener('click', () => zoomAt(W / 2, H / 2, 2));
 
 exportBtn.addEventListener('click', () => {
   const link = document.createElement('a');
-  link.download = `mandelbrot-${getZoom().toFixed(1)}x.png`;
+  link.download = `${mode === 'julia' ? 'julia' : 'mandelbrot'}-${getZoom().toFixed(1)}x.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 });
@@ -679,6 +798,7 @@ colorSpeedSlider.addEventListener('change', render);
 // ─── Init ───────────────────────────────────────────────────────────────────
 paletteBtn.textContent = `🎨 ${PALETTES[0].name}`;
 updateHUD();
+pushHistory();
 render();
 </script>
 </body>

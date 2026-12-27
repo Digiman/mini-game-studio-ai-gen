@@ -2,7 +2,7 @@
 
 [![GitHub Pages](https://img.shields.io/badge/🌐-Live%20Site-ff8800?style=flat-square&logo=github)](https://digiman.github.io/mini-game-studio-ai-gen/)
 
-A collection of **22 single-file HTML/JS games and interactive tools** — no dependencies, no build steps, just open and play. Each project is self-contained in a single `.html` file with full documentation in `games/docs/`.
+A collection of **23 single-file HTML/JS games and interactive tools** — no dependencies, no build steps, just open and play. Each project is self-contained in a single `.html` file with full documentation in `games/docs/`.
 
 ---
 
@@ -94,27 +94,31 @@ Fill the 9×9 grid with notes, hints, undo, and unique puzzles in 4 difficulties
 Aim and shoot to match 3+ bubbles, pop clusters, and drop floating groups.
 📄 [Docs](games/docs/bubble-shooter.md)
 
+## 👻 [Neon Maze — Pac-Man](games/pacman.html)
+Synthwave Pac-Man with 4 smart ghosts, 6 rotating mazes, power pellets, bonus fruit, and 4 original tracks synthesized live with Web Audio.
+📄 [Docs](games/docs/pacman.md)
+
 ---
 
 ## 🗂 Project Structure
 
 ```
 mini-game-studio-ai-gen/
-├── index.html                 # 🏠 Catalog homepage (22 projects)
+├── index.html                 # 🏠 Catalog homepage (23 projects)
 ├── README.md
 ├── docs/                      # 📚 Repo / tech docs (incl. plans/)
 ├── scripts/                   # 🔧 Build tools (docs embed, screenshots)
-├── games/                     # 22 game HTML files
-│   └── docs/                  #   └─ per-game markdown docs (22 files)
+├── games/                     # 23 game HTML files
+│   └── docs/                  #   └─ per-game markdown docs (23 files)
 ├── embedded-docs.js           # ⚙️ Generated docs fallback (never hand-edit)
-└── screenshots/               # 22 PNG screenshots
+└── screenshots/               # 23 PNG screenshots
 ```
 
 ## 💻 Tech
 
 All projects are built with **vanilla JavaScript (ES6)** and the **Canvas 2D API**. Zero dependencies, zero build tools — just open the `.html` files in any modern browser.
 
-- **Audio**: Web Audio API (piano/sequencer)
+- **Audio**: Web Audio API (piano/sequencer, Neon Maze 4-track synthwave soundtrack + arcade SFX)
 - **AI**: Minimax with alpha-beta pruning (Connect Four)
 - **Physics**: Particle collision, ball reflection, gravity simulation
 - **Storage**: `localStorage` for high scores and best times
@@ -146,7 +150,7 @@ This project is a showcase of **AI-assisted game development**. Every game, the 
 - **OpenRouter** — the API gateway that routes the agent's requests to the underlying model
 - **DeepSeek V4 Flash** — the large language model generating the code, visuals logic, and documentation
 
-The workflow was simple: each game was requested in natural language, ZCode generated the single-file implementation, and the output was reviewed and refined in an interactive loop. All 22 games, the themed catalog (`index.html`), the documentation viewer (`docs-viewer.html`), and the served docs were produced this way.
+The workflow was simple: each game was requested in natural language, ZCode generated the single-file implementation, and the output was reviewed and refined in an interactive loop. All 23 games, the themed catalog (`index.html`), the documentation viewer (`docs-viewer.html`), and the served docs were produced this way.
 
 > **TL;DR** — Human ideas + AI execution. Everything in `games/`, `games/docs/`, and the two top-level HTML files was generated with **ZCode + OpenRouter + DeepSeek V4 Flash**.
 

@@ -239,6 +239,7 @@
     <button class="btn btn-primary" id="regenerateBtn">🌱 Generate</button>
     <button class="btn btn-outline" id="randomizeBtn">🎲 Random</button>
     <button class="btn btn-outline" id="copyLinkBtn">🔗 Copy Link</button>
+    <button class="btn btn-outline" id="palettePresetBtn">🎨 Palette: Classic</button>
     <button class="btn btn-success" id="exportBtn">⬇ PNG</button>
   </div>
 
@@ -345,12 +346,16 @@ function generateHeightmap(seed, octaves, pixelSize, canvasSize) {
   const noiseGrid = valueNoise2D(rng, logicalSize, logicalSize);
 
   const heightmap = [];
+  // The first octave spans 4 noise-grid cells across the canvas; sampling at
+  // integer logical-pixel coordinates would skip interpolation entirely and
+  // produce white noise instead of terrain.
+  const baseFrequency = 4;
   for (let y = 0; y < logicalSize; y++) {
     heightmap[y] = [];
     for (let x = 0; x < logicalSize; x++) {
       const nx = x / logicalSize;
       const ny = y / logicalSize;
-      heightmap[y][x] = fbm(noiseGrid, nx * logicalSize, ny * logicalSize, octaves, logicalSize, logicalSize);
+      heightmap[y][x] = fbm(noiseGrid, nx * baseFrequency, ny * baseFrequency, octaves, logicalSize, logicalSize);
     }
   }
   return heightmap;
@@ -366,6 +371,16 @@ const DEFAULT_PALETTE = [
   { label: 'Mountain',     color: '#7a7a8a', threshold: 0.93 },
   { label: 'Snow',         color: '#e8e8f0', threshold: 1.01 },
 ];
+
+const PALETTE_PRESETS = [
+  { name: 'Classic', colors: ['#0d1b3e','#1a4a8a','#d4b87a','#4a8c3f','#2d5a1e','#7a7a8a','#e8e8f0'] },
+  { name: 'Fantasy', colors: ['#241a4d','#4b3f9e','#d9c2f0','#7a4fd0','#4e2c8a','#8f8fb5','#f2e9ff'] },
+  { name: 'Mars',    colors: ['#2b0f0f','#5c1e1e','#b35c2e','#8a3a1e','#672514','#a07060','#e8c9b5'] },
+  { name: 'Toxic',   colors: ['#0a2a1a','#116644','#88cc44','#44aa22','#1f6b1f','#668866','#d4ffcc'] },
+  { name: 'Winter',  colors: ['#0b1f33','#1d4e70','#b9d6e8','#7aaec9','#3d6e8a','#9eb7c7','#ffffff'] },
+];
+let currentPresetIdx = 0;
+const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 
 // ─── State ──────────────────────────────────────────────────────────────────
 let currentSeed = 0;
@@ -431,6 +446,7 @@ const seedInput = document.getElementById('seedInput');
 const regenerateBtn = document.getElementById('regenerateBtn');
 const randomizeBtn = document.getElementById('randomizeBtn');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
+const palettePresetBtn = document.getElementById('palettePresetBtn');
 const exportBtn = document.getElementById('exportBtn');
 const octavesSlider = document.getElementById('octavesSlider');
 const octavesValue = document.getElementById('octavesValue');
@@ -465,6 +481,7 @@ function buildPaletteUI() {
     colorInput.addEventListener('input', (e) => {
       currentPalette[i].color = e.target.value;
       swatch.style.background = e.target.value;
+      palettePresetBtn.textContent = '🎨 Palette: Custom';
       regenerate();
     });
 
@@ -494,7 +511,24 @@ function regenerate() {
   generate(seed, octaves, pixelSize, currentPalette);
   window.location.hash = `seed=${seed}&octaves=${octaves}&pixel=${pixelSize}`;
   seedDisplay.textContent = `Seed: ${seed} · Octaves: ${octaves} · Pixel: ${pixelSize}×${pixelSize}`;
+  if (!reducedMotion && canvas.animate) {
+    canvas.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  }
   isDirty = false;
+}
+
+function applyPalettePreset(idx) {
+  currentPresetIdx = ((idx % PALETTE_PRESETS.length) + PALETTE_PRESETS.length) % PALETTE_PRESETS.length;
+  const preset = PALETTE_PRESETS[currentPresetIdx];
+  currentPalette = DEFAULT_PALETTE.map((p, i) => ({ ...p, color: preset.colors[i] }));
+  palettePresetBtn.textContent = `🎨 Palette: ${preset.name}`;
+  buildPaletteUI();
+  regenerate();
+}
+
+function cyclePalettePreset() {
+  applyPalettePreset(currentPresetIdx + 1);
+  showToast(`🎨 Palette: ${PALETTE_PRESETS[currentPresetIdx].name}`);
 }
 
 function randomSeed() {
@@ -537,6 +571,7 @@ function parseHash() {
 regenerateBtn.addEventListener('click', regenerate);
 randomizeBtn.addEventListener('click', randomSeed);
 copyLinkBtn.addEventListener('click', copyLink);
+palettePresetBtn.addEventListener('click', cyclePalettePreset);
 exportBtn.addEventListener('click', exportPNG);
 
 octavesSlider.addEventListener('input', () => {

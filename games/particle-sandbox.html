@@ -128,6 +128,15 @@
   .btn-emit   { background: #66ff88; color: #0a0a12; }
   .btn-emit:hover { box-shadow: 0 0 16px rgba(102,255,136,0.4); }
 
+  .btn-preset { background: #aa66ff; color: #0a0a12; }
+  .btn-preset:hover { box-shadow: 0 0 16px rgba(170,102,255,0.4); }
+
+  .toggle.trail-active {
+    border-color: #ff66cc;
+    color: #ff66cc;
+    box-shadow: 0 0 12px rgba(255,102,204,0.15);
+  }
+
   .toggle {
     padding: 6px 14px;
     border: 2px solid #444;
@@ -251,6 +260,7 @@
   <div class="controls">
     <button class="btn btn-spawn" id="spawnBtn">✚ Spawn</button>
     <button class="btn btn-emit" id="emitBtn">✦ Burst 50</button>
+    <button class="btn btn-preset" id="presetBtn">🎛 Preset: Default</button>
     <button class="btn btn-clear" id="clearBtn">✕ Clear</button>
   </div>
 
@@ -259,6 +269,8 @@
     <button class="toggle" id="windToggle">🌬 Wind</button>
     <button class="toggle active" id="collideToggle">⚡ Collide</button>
     <button class="toggle active" id="bounceToggle">↗ Bounce</button>
+    <button class="toggle" id="trailToggle">🌠 Trails</button>
+    <button class="toggle active" id="gridToggle">▦ Grid</button>
   </div>
 
   <div class="controls-row">
@@ -289,7 +301,7 @@
   </div>
 
   <div class="key-hint">
-    <kbd>Click</kbd> <kbd>Drag</kbd> spawn particles · <kbd>G</kbd> gravity · <kbd>W</kbd> wind · <kbd>C</kbd> collide · <kbd>B</kbd> bounce · <kbd>1-4</kbd> colors
+    <kbd>Click</kbd> <kbd>Drag</kbd> spawn particles · <kbd>G</kbd> gravity · <kbd>W</kbd> wind · <kbd>C</kbd> collide · <kbd>B</kbd> bounce · <kbd>T</kbd> trails · <kbd>D</kbd> grid · <kbd>1-4</kbd> colors
   </div>
 </div>
 
@@ -304,11 +316,14 @@ const countDisplay = document.getElementById('countDisplay');
 const fpsDisplay = document.getElementById('fpsDisplay');
 const spawnBtn = document.getElementById('spawnBtn');
 const emitBtn = document.getElementById('emitBtn');
+const presetBtn = document.getElementById('presetBtn');
 const clearBtn = document.getElementById('clearBtn');
 const gravityToggle = document.getElementById('gravityToggle');
 const windToggle = document.getElementById('windToggle');
 const collideToggle = document.getElementById('collideToggle');
 const bounceToggle = document.getElementById('bounceToggle');
+const trailToggle = document.getElementById('trailToggle');
+const gridToggle = document.getElementById('gridToggle');
 const sizeSlider = document.getElementById('sizeSlider');
 const sizeValue = document.getElementById('sizeValue');
 const speedSlider = document.getElementById('speedSlider');
@@ -320,11 +335,22 @@ const windValue = document.getElementById('windValue');
 const colorPicker = document.getElementById('colorPicker');
 
 // ─── State ──────────────────────────────────────────────────────────────────
+const PRESETS = [
+  { name: 'Default', gravity: true, wind: false, collide: true, bounce: true, size: 5, speed: 6, gravityVal: 6, windVal: 3, color: '#ff8800' },
+  { name: 'Volcano', gravity: true, wind: false, collide: true, bounce: true, size: 7, speed: 14, gravityVal: 12, windVal: 3, color: '#ff5522' },
+  { name: 'Zero-G',  gravity: false, wind: false, collide: true, bounce: true, size: 4, speed: 8, gravityVal: 6, windVal: 3, color: '#00ffff' },
+  { name: 'Storm',   gravity: true, wind: true, collide: true, bounce: true, size: 4, speed: 10, gravityVal: 5, windVal: 9, color: '#88aaff' },
+  { name: 'Bubbles', gravity: false, wind: true, collide: true, bounce: true, size: 9, speed: 4, gravityVal: 6, windVal: 4, color: '#ff66cc' },
+];
+let presetIdx = 0;
+
 let particles = [];
 let gravityEnabled = true;
 let windEnabled = false;
 let collideEnabled = true;
 let bounceEnabled = true;
+let trailEnabled = false;
+let gridEnabled = true;
 let mouseDown = false;
 let mouseX = 0, mouseY = 0;
 let animId = null;
@@ -492,15 +518,24 @@ function updatePhysics() {
 
 // ─── Draw ───────────────────────────────────────────────────────────────────
 function draw() {
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#0a0a16';
-  ctx.fillRect(0, 0, W, H);
+  if (trailEnabled) {
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(10,10,22,0.16)';
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#0a0a16';
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // Grid dots (subtle)
-  ctx.fillStyle = 'rgba(255,255,255,0.03)';
-  for (let x = 0; x < W; x += 30) {
-    for (let y = 0; y < H; y += 30) {
-      ctx.beginPath(); ctx.arc(x, y, 0.5, 0, Math.PI * 2); ctx.fill();
+  // Grid dots (subtle; lower alpha in trail mode so they reach the same steady state)
+  if (gridEnabled) {
+    ctx.fillStyle = trailEnabled ? 'rgba(255,255,255,0.004)' : 'rgba(255,255,255,0.03)';
+    for (let x = 0; x < W; x += 30) {
+      for (let y = 0; y < H; y += 30) {
+        ctx.beginPath(); ctx.arc(x, y, 0.5, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
 
@@ -620,11 +655,14 @@ canvas.addEventListener('touchend', (e) => { e.preventDefault(); mouseDown = fal
 
 // ─── Keyboard Shortcuts ─────────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.key.toLowerCase()) {
     case 'g': gravityToggle.click(); break;
     case 'w': windToggle.click(); break;
     case 'c': collideToggle.click(); break;
     case 'b': bounceToggle.click(); break;
+    case 't': trailToggle.click(); break;
+    case 'd': gridToggle.click(); break;
     case '1': colorPicker.value = '#ff8800'; break; // orange
     case '2': colorPicker.value = '#00ffff'; break; // cyan
     case '3': colorPicker.value = '#66ff88'; break; // green
@@ -653,6 +691,35 @@ bounceToggle.addEventListener('click', () => {
   bounceToggle.classList.toggle('active');
 });
 
+trailToggle.addEventListener('click', () => {
+  trailEnabled = !trailEnabled;
+  trailToggle.classList.toggle('trail-active');
+});
+
+gridToggle.addEventListener('click', () => {
+  gridEnabled = !gridEnabled;
+  gridToggle.classList.toggle('active');
+});
+
+function applyPreset(idx) {
+  presetIdx = ((idx % PRESETS.length) + PRESETS.length) % PRESETS.length;
+  const p = PRESETS[presetIdx];
+  gravityEnabled = p.gravity;
+  windEnabled = p.wind;
+  collideEnabled = p.collide;
+  bounceEnabled = p.bounce;
+  gravityToggle.classList.toggle('active', p.gravity);
+  windToggle.classList.toggle('wind-active', p.wind);
+  collideToggle.classList.toggle('active', p.collide);
+  bounceToggle.classList.toggle('active', p.bounce);
+  sizeSlider.value = p.size; sizeValue.textContent = p.size;
+  speedSlider.value = p.speed; speedValue.textContent = p.speed;
+  gravitySlider.value = p.gravityVal; gravityValue.textContent = (p.gravityVal / 10).toFixed(1);
+  windSlider.value = p.windVal; windValue.textContent = (p.windVal / 10).toFixed(1);
+  colorPicker.value = p.color;
+  presetBtn.textContent = `🎛 Preset: ${p.name}`;
+}
+
 // ─── Sliders ────────────────────────────────────────────────────────────────
 sizeSlider.addEventListener('input', () => { sizeValue.textContent = sizeSlider.value; });
 speedSlider.addEventListener('input', () => { speedValue.textContent = speedSlider.value; });
@@ -667,9 +734,19 @@ spawnBtn.addEventListener('click', () => {
 });
 
 emitBtn.addEventListener('click', () => { burstParticles(50); });
-clearBtn.addEventListener('click', () => { particles = []; updateCount(); });
+presetBtn.addEventListener('click', () => applyPreset(presetIdx + 1));
+clearBtn.addEventListener('click', () => {
+  particles = [];
+  // In trails mode the canvas is not repainted from scratch each frame, so wipe it now.
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0a0a16';
+  ctx.fillRect(0, 0, W, H);
+  updateCount();
+});
 
 // ─── Init ───────────────────────────────────────────────────────────────────
+applyPreset(0);
 // Start with a few particles
 for (let i = 0; i < 60; i++) {
   const x = Math.random() * W * 0.8 + W * 0.1;

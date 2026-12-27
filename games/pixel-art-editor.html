@@ -35,6 +35,11 @@
   .btn-fill { background: #ff8800; color: #0a0a12; }
   .btn-eraser { background: #444; color: #eee; }
   .btn-eraser.active { background: #ff8800; color: #0a0a12; }
+  .btn-mirror { background: #444; color: #eee; }
+  .btn-mirror.active { background: #00ffff; color: #0a0a12; }
+  .btn-save { background: #00cc88; color: #0a0a12; }
+  .btn-load { background: #4488ff; color: #fff; }
+  .status { font-size: 0.6rem; color: #66ff88; min-height: 1em; margin-top: 2px; }
   .color-grid { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
   .color-swatch { width: 26px; height: 26px; border-radius: 4px; cursor: pointer; border: 2px solid transparent; transition: border-color 0.2s; }
   .color-swatch:hover { border-color: #fff; }
@@ -77,7 +82,14 @@
     <button class="btn btn-export" id="exportBtn">⬇ PNG</button>
     <label>Size <input type="range" id="penSize" min="1" max="4" value="1"></label>
   </div>
-  <div class="key-hint"><kbd>Click</kbd> <kbd>Drag</kbd> paint · <kbd>Z</kbd> undo · <kbd>Y</kbd> redo · <kbd>E</kbd> eraser · <kbd>G</kbd> fill</div>
+  <div class="controls">
+    <button class="btn btn-mirror" id="mirrorXBtn">⇔ Mirror X</button>
+    <button class="btn btn-mirror" id="mirrorYBtn">⇕ Mirror Y</button>
+    <button class="btn btn-save" id="saveBtn">💾 Save</button>
+    <button class="btn btn-load" id="loadBtn">📂 Load</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="key-hint"><kbd>Click</kbd> <kbd>Drag</kbd> paint · <kbd>Z</kbd> undo · <kbd>Y</kbd> redo · <kbd>E</kbd> eraser · <kbd>G</kbd> fill · <kbd>M</kbd> mirror X · <kbd>N</kbd> mirror Y · <kbd>S</kbd> save · <kbd>L</kbd> load</div>
 </div>
 <script>
 const canvas = document.getElementById('canvas');
@@ -93,13 +105,24 @@ const exportBtn = document.getElementById('exportBtn');
 const penSize = document.getElementById('penSize');
 const sizeDisplay = document.getElementById('sizeDisplay');
 const gridSizeDisplay = document.getElementById('gridSizeDisplay');
+const mirrorXBtn = document.getElementById('mirrorXBtn');
+const mirrorYBtn = document.getElementById('mirrorYBtn');
+const saveBtn = document.getElementById('saveBtn');
+const loadBtn = document.getElementById('loadBtn');
+const statusEl = document.getElementById('status');
 
 const COLORS = ['#ff3344','#ff8800','#ffcc00','#66ff88','#00ffff','#4488ff','#aa66ff','#ff00cc','#ff6699','#ffffff','#888888','#333333','#1a1a2e','#000000'];
+const GRID_SIZES = [8, 16, 24, 32, 48, 64];
+const PROJECT_KEY = 'mg_pixel_art_grid';
+const BACKGROUND = '#1a1a2e';
 let gridSize = 16;
-let grid = Array.from({length: gridSize}, () => Array(gridSize).fill('#1a1a2e'));
+let grid = Array.from({length: gridSize}, () => Array(gridSize).fill(BACKGROUND));
 let currentColor = '#ff8800';
 let mouseDown = false;
 let eraserMode = false;
+let fillMode = false;
+let mirrorX = false;
+let mirrorY = false;
 let history = [];
 let historyIdx = -1;
 let cellSize = W / gridSize;
@@ -150,18 +173,25 @@ function buildPalette() {
   paletteEl.appendChild(picker);
 }
 
+function updateSizeDisplay() {
+  sizeDisplay.textContent = `${gridSize}×${gridSize}`;
+  gridSizeDisplay.textContent = gridSize;
+}
+
 function resizeGrid(size) {
+  const oldGrid = grid;
+  const oldSize = gridSize;
   gridSize = size;
   cellSize = W / gridSize;
-  const newGrid = Array.from({length: gridSize}, () => Array(gridSize).fill('#1a1a2e'));
-  for (let r = 0; r < Math.min(gridSize, history[0]?.length || gridSize); r++)
-    for (let c = 0; c < Math.min(gridSize, history[0]?.[0]?.length || gridSize); c++)
-      if (history[0]?.[r]?.[c]) newGrid[r][c] = history[0][r][c];
+  const newGrid = Array.from({length: gridSize}, () => Array(gridSize).fill(BACKGROUND));
+  const n = Math.min(oldSize, gridSize);
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      newGrid[r][c] = oldGrid[r][c];
   grid = newGrid;
   history = [grid.map(r => [...r])];
   historyIdx = 0;
-  sizeDisplay.textContent = `${gridSize}×${gridSize}`;
-  gridSizeDisplay.textContent = gridSize;
+  updateSizeDisplay();
   draw();
 }
 
@@ -170,12 +200,59 @@ function paint(mx, my) {
   const row = Math.floor(my / cellSize);
   if (row < 0 || row >= gridSize || col < 0 || col >= gridSize) return;
   const pen = parseInt(penSize.value, 10);
-  const color = eraserMode ? '#1a1a2e' : currentColor;
+  const color = eraserMode ? BACKGROUND : currentColor;
+  const setCell = (r, c) => {
+    if (r >= 0 && r < gridSize && c >= 0 && c < gridSize) grid[r][c] = color;
+  };
   for (let dr = 0; dr < pen; dr++) for (let dc = 0; dc < pen; dc++) {
     const r = row + dr, c = col + dc;
-    if (r < gridSize && c < gridSize) grid[r][c] = color;
+    if (r >= gridSize || c >= gridSize) continue;
+    setCell(r, c);
+    if (mirrorX) setCell(r, gridSize - 1 - c);
+    if (mirrorY) setCell(gridSize - 1 - r, c);
+    if (mirrorX && mirrorY) setCell(gridSize - 1 - r, gridSize - 1 - c);
   }
   draw();
+}
+
+let statusTimeout = null;
+function setStatus(msg) {
+  statusEl.textContent = msg;
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => { statusEl.textContent = ''; }, 2500);
+}
+
+function saveProject() {
+  const payload = { size: gridSize, pixels: grid.flat() };
+  try {
+    localStorage.setItem(PROJECT_KEY, JSON.stringify(payload));
+    setStatus('💾 Project saved');
+  } catch (e) {
+    setStatus('⚠ Could not save (storage unavailable)');
+  }
+}
+
+function loadProject() {
+  let raw = null;
+  try { raw = localStorage.getItem(PROJECT_KEY); } catch (e) { raw = null; }
+  if (!raw) { setStatus('No saved project yet'); return; }
+  let data = null;
+  try { data = JSON.parse(raw); } catch (e) { data = null; }
+  const valid = data && GRID_SIZES.includes(data.size) &&
+    Array.isArray(data.pixels) && data.pixels.length === data.size * data.size &&
+    data.pixels.every(c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c));
+  if (!valid) { setStatus('⚠ Saved project is invalid'); return; }
+  gridSize = data.size;
+  cellSize = W / gridSize;
+  grid = [];
+  for (let r = 0; r < gridSize; r++) {
+    grid.push(data.pixels.slice(r * gridSize, (r + 1) * gridSize));
+  }
+  history = [grid.map(r => [...r])];
+  historyIdx = 0;
+  updateSizeDisplay();
+  draw();
+  setStatus('📂 Project loaded');
 }
 
 function floodFill(mx, my) {
@@ -183,7 +260,7 @@ function floodFill(mx, my) {
   const row = Math.floor(my / cellSize);
   if (row < 0 || row >= gridSize || col < 0 || col >= gridSize) return;
   const target = grid[row][col];
-  const color = eraserMode ? '#1a1a2e' : currentColor;
+  const color = eraserMode ? BACKGROUND : currentColor;
   if (target === color) return;
   saveState();
   const stack = [[row, col]];
@@ -235,6 +312,11 @@ canvas.addEventListener('mousedown', (e) => {
   const scale = W / rect.width;
   const mx = (e.clientX - rect.left) * scale;
   const my = (e.clientY - rect.top) * scale;
+  if (fillMode) {
+    mouseDown = false;
+    floodFill(mx, my);
+    return;
+  }
   saveState();
   paint(mx, my);
 });
@@ -248,29 +330,31 @@ canvas.addEventListener('mousemove', (e) => {
 });
 canvas.addEventListener('mouseup', () => mouseDown = false);
 canvas.addEventListener('mouseleave', () => mouseDown = false);
-canvas.addEventListener('touchstart', (e) => { e.preventDefault(); const t=e.touches[0]; const rect=canvas.getBoundingClientRect(); const scale=W/rect.width; saveState(); paint((t.clientX-rect.left)*scale, (t.clientY-rect.top)*scale); }, {passive:false});
-canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if(e.touches.length){const t=e.touches[0]; const rect=canvas.getBoundingClientRect(); const scale=W/rect.width; paint((t.clientX-rect.left)*scale, (t.clientY-rect.top)*scale);} }, {passive:false});
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); const t=e.touches[0]; const rect=canvas.getBoundingClientRect(); const scale=W/rect.width; const mx=(t.clientX-rect.left)*scale, my=(t.clientY-rect.top)*scale; if (fillMode) { floodFill(mx, my); return; } saveState(); paint(mx, my); }, {passive:false});
+canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (fillMode) return; if(e.touches.length){const t=e.touches[0]; const rect=canvas.getBoundingClientRect(); const scale=W/rect.width; paint((t.clientX-rect.left)*scale, (t.clientY-rect.top)*scale);} }, {passive:false});
 
 undoBtn.addEventListener('click', undo);
 redoBtn.addEventListener('click', redo);
-clearBtn.addEventListener('click', () => { saveState(); grid = Array.from({length:gridSize},()=>Array(gridSize).fill('#1a1a2e')); draw(); });
+clearBtn.addEventListener('click', () => { saveState(); grid = Array.from({length:gridSize},()=>Array(gridSize).fill(BACKGROUND)); draw(); });
 fillBtn.addEventListener('click', () => {
-  canvas.style.cursor = 'cell';
-  const handler = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const scale = W / rect.width;
-    const mx = (e.clientX - rect.left) * scale;
-    const my = (e.clientY - rect.top) * scale;
-    floodFill(mx, my);
-    canvas.style.cursor = 'crosshair';
-    canvas.removeEventListener('click', handler);
-  };
-  canvas.addEventListener('click', handler);
+  fillMode = !fillMode;
+  fillBtn.classList.toggle('active');
+  canvas.style.cursor = fillMode ? 'cell' : 'crosshair';
 });
 eraserBtn.addEventListener('click', () => {
   eraserMode = !eraserMode;
   eraserBtn.classList.toggle('active');
 });
+mirrorXBtn.addEventListener('click', () => {
+  mirrorX = !mirrorX;
+  mirrorXBtn.classList.toggle('active');
+});
+mirrorYBtn.addEventListener('click', () => {
+  mirrorY = !mirrorY;
+  mirrorYBtn.classList.toggle('active');
+});
+saveBtn.addEventListener('click', saveProject);
+loadBtn.addEventListener('click', loadProject);
 exportBtn.addEventListener('click', () => {
   const link = document.createElement('a');
   link.download = 'pixel-art.png';
@@ -278,21 +362,24 @@ exportBtn.addEventListener('click', () => {
   link.click();
 });
 sizeDisplay.addEventListener('click', () => {
-  const sizes = [8,16,24,32,48];
-  const idx = sizes.indexOf(gridSize);
-  resizeGrid(sizes[(idx + 1) % sizes.length]);
+  const idx = GRID_SIZES.indexOf(gridSize);
+  resizeGrid(GRID_SIZES[(idx + 1) % GRID_SIZES.length]);
 });
 gridSizeDisplay.addEventListener('click', () => {
-  const sizes = [8,16,24,32,48];
-  const idx = sizes.indexOf(gridSize);
-  resizeGrid(sizes[(idx + 1) % sizes.length]);
+  const idx = GRID_SIZES.indexOf(gridSize);
+  resizeGrid(GRID_SIZES[(idx + 1) % GRID_SIZES.length]);
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); }
   if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); }
   if (e.key === 'e' || e.key === 'E') { eraserBtn.click(); }
   if (e.key === 'g' || e.key === 'G') { fillBtn.click(); }
+  if (e.key === 'm' || e.key === 'M') { mirrorXBtn.click(); }
+  if (e.key === 'n' || e.key === 'N') { mirrorYBtn.click(); }
+  if (e.key === 's' || e.key === 'S') { saveBtn.click(); }
+  if (e.key === 'l' || e.key === 'L') { loadBtn.click(); }
 });
 
 buildPalette();

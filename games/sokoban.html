@@ -31,7 +31,19 @@
   .hud-label { color: #555; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 1px; }
   .hud-value { font-size: 1rem; font-weight: 700; }
   .hud-moves .hud-value { color: #ffcc00; }
+  .hud-pushes .hud-value { color: #ff8800; }
+  .hud-best .hud-value { color: #66ff88; }
   .hud-level .hud-value { color: #4488ff; }
+  .win-best { font-size: 0.85rem; color: #ffcc00; font-weight: 700; margin: 4px 0 10px; }
+  .level-select { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+  .lvl-btn {
+    padding: 5px 10px; border: 1px solid #2a2a46; border-radius: 8px; background: #14142a;
+    color: #888; font-size: 0.75rem; font-weight: 700; cursor: pointer; min-width: 38px;
+  }
+  .lvl-btn:hover { color: #ddd; border-color: #555; }
+  .lvl-btn.active { background: #4488ff; color: #fff; border-color: #4488ff; }
+  .lvl-btn.done { color: #66ff88; border-color: #66ff88; }
+  .lvl-btn.active.done { color: #fff; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
   .btn {
     padding: 6px 14px; border: none; border-radius: 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
@@ -100,12 +112,15 @@
     <div class="grid" id="grid"></div>
     <div class="overlay" id="winOverlay">
       <h2 class="win-title">🎉 Level Clear!</h2>
+      <div class="win-best" id="winBest"></div>
       <button class="btn btn-next" id="nextBtn">▶ Next Level</button>
     </div>
   </div>
   <div class="hud">
     <div class="hud-level"><div class="hud-label">Level</div><div class="hud-value" id="levelDisplay" aria-live="polite">1/5</div></div>
     <div class="hud-moves"><div class="hud-label">Moves</div><div class="hud-value" id="movesDisplay" aria-live="polite">0</div></div>
+    <div class="hud-pushes"><div class="hud-label">Pushes</div><div class="hud-value" id="pushesDisplay" aria-live="polite">0</div></div>
+    <div class="hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay">–</div></div>
   </div>
   <div class="controls">
     <button class="btn btn-undo" id="undoBtn">↩ Undo</button>
@@ -113,6 +128,7 @@
     <button class="btn btn-prev" id="prevBtn">◀ Prev</button>
     <button class="btn btn-next" id="nextBtn2">Next ▶</button>
   </div>
+  <div class="level-select" id="levelSelect" aria-label="Select level"></div>
   <div class="touch-pad">
     <button id="touchUp" class="touch-btn">▲</button>
     <button id="touchLeft" class="touch-btn">◀</button>
@@ -166,7 +182,11 @@ for (let i = 0; i < LEVELS.length; i++) LEVELS[i] = LEVELS[i].map(r => r.split('
 
 const gridEl = document.getElementById('grid');
 const movesDisplay = document.getElementById('movesDisplay');
+const pushesDisplay = document.getElementById('pushesDisplay');
+const bestDisplay = document.getElementById('bestDisplay');
 const levelDisplay = document.getElementById('levelDisplay');
+const levelSelect = document.getElementById('levelSelect');
+const winBest = document.getElementById('winBest');
 const undoBtn = document.getElementById('undoBtn');
 const resetBtn = document.getElementById('resetBtn');
 const prevBtn = document.getElementById('prevBtn');
@@ -201,13 +221,46 @@ function sfx(type) {
 }
 
 let currentLevel = 0, board = [], player = {r:0,c:0}, goals = [];
-let moves = 0, history = [];
+let moves = 0, pushes = 0, history = [], bestMoves = null;
 let CELL_TYPES = {'#':'wall',' ':'floor','$':'floor','.':'goal','@':'floor','+':'goal','*':'goal'};
+
+function bestKeyFor(idx) { return 'mg_sokoban_best_' + (idx + 1); }
+function loadBestFor(idx) {
+  try {
+    const v = localStorage.getItem(bestKeyFor(idx));
+    if (v === null) return null;
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  } catch (e) { return null; }
+}
+function updateBestDisplay() {
+  bestDisplay.textContent = bestMoves === null ? '–' : bestMoves;
+}
+function buildLevelButtons() {
+  levelSelect.innerHTML = '';
+  for (let i = 0; i < LEVELS.length; i++) {
+    const b = document.createElement('button');
+    b.className = 'lvl-btn' + (i === currentLevel ? ' active' : '') + (loadBestFor(i) !== null ? ' done' : '');
+    b.textContent = i + 1;
+    b.title = `Level ${i + 1}` + (loadBestFor(i) !== null ? ` (best ${loadBestFor(i)} moves)` : '');
+    b.addEventListener('click', () => loadLevel(i));
+    levelSelect.appendChild(b);
+  }
+}
+function updateLevelButtons() {
+  [...levelSelect.children].forEach((b, i) => {
+    const best = loadBestFor(i);
+    b.classList.toggle('active', i === currentLevel);
+    b.classList.toggle('done', best !== null);
+    b.title = `Level ${i + 1}` + (best !== null ? ` (best ${best} moves)` : '');
+  });
+}
 
 function loadLevel(idx) {
   if (idx < 0) idx = 0;
   if (idx >= LEVELS.length) idx = LEVELS.length - 1;
-  currentLevel = idx; moves = 0; history = [];
+  currentLevel = idx; moves = 0; pushes = 0; history = [];
+  bestMoves = loadBestFor(idx);
   const raw = LEVELS[idx];
   // Pad all rows to the same length so the CSS grid doesn't break
   const maxW = Math.max(...raw.map(r => r.length));
@@ -227,8 +280,12 @@ function loadLevel(idx) {
       if (ch === '*') board[r][c] = '$';
     }
   movesDisplay.textContent = '0';
+  pushesDisplay.textContent = '0';
+  updateBestDisplay();
+  updateLevelButtons();
   levelDisplay.textContent = `${idx+1}/${LEVELS.length}`;
   winOverlay.classList.remove('active');
+  winBest.textContent = '';
   render();
 }
 
@@ -270,6 +327,7 @@ function move(dr, dc) {
     board[br][bc] = '$';
     player.r = nr; player.c = nc;
     moves++; movesDisplay.textContent = moves;
+    pushes++; pushesDisplay.textContent = pushes;
     sfx('move');
     checkWin();
     render();
@@ -289,15 +347,27 @@ function undo() {
   if (h.br >= 0) {
     board[h.br][h.bc] = h.och;
     board[h.obr][h.obc] = h.och2;
+    pushes = Math.max(0, pushes - 1);
+    pushesDisplay.textContent = pushes;
   }
   moves--; movesDisplay.textContent = moves;
   winOverlay.classList.remove('active');
+  sfx('move');
   render();
 }
 
 function checkWin() {
   for (const g of goals) if (board[g.r][g.c] !== '$') return;
   sfx('win');
+  let isNewBest = false;
+  if (bestMoves === null || moves < bestMoves) {
+    bestMoves = moves;
+    try { localStorage.setItem(bestKeyFor(currentLevel), String(bestMoves)); } catch (e) { /* storage unavailable */ }
+    isNewBest = true;
+  }
+  updateBestDisplay();
+  updateLevelButtons();
+  winBest.textContent = isNewBest ? `★ New Best: ${moves} moves!` : (bestMoves !== null ? `Best: ${bestMoves} moves` : '');
   winOverlay.classList.add('active');
 }
 
@@ -331,6 +401,7 @@ touchAction('touchDown',  () => move(1, 0));
 touchAction('touchLeft',  () => move(0, -1));
 touchAction('touchRight', () => move(0, 1));
 
+buildLevelButtons();
 loadLevel(0);
 </script>
 </body>

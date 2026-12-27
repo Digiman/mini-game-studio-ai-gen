@@ -1,15 +1,18 @@
 # 🧩 Sokoban
 
-Push-box puzzle game with 5 levels, undo support, and keyboard controls.
+Push-box puzzle game with 5 levels, undo support, move/push counters, best-move records, and keyboard controls.
 
 ## Features
 
 - **5 Levels** — Increasing difficulty
-- **Undo** — Step back through your moves
+- **Move & Push Counters** — Track every step and every box push
+- **Best Moves per Level** — Saved in `localStorage` (`mg_sokoban_best_1` … `mg_sokoban_best_5`) and shown as ★ New Best on win
+- **Level Select** — Jump directly to any of the 5 levels; completed levels are marked
+- **Undo** — Step back through your moves (restores push count too)
 - **Reset** — Restart the current level
-- **Level Navigation** — Previous/Next buttons
 - **Win Detection** — All boxes on goals = level complete
-- **Keyboard Controls** — Arrow keys or WASD
+- **Sound Effects** — Inline Web Audio `sfx()` for moves and level completion
+- **Keyboard Controls** — Arrow keys or WASD, plus touch d-pad on mobile
 
 ## Controls
 
@@ -24,6 +27,7 @@ Push-box puzzle game with 5 levels, undo support, and keyboard controls.
 | **↩ Undo** | Step back |
 | **🔄 Reset** | Restart level |
 | **◀ Prev / Next ▶** | Change level |
+| **1–5** | Jump to a specific level |
 
 ## File
 
