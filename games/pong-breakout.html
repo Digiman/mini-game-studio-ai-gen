@@ -169,7 +169,7 @@ let animId = null;
 // Pong AI paddle
 let aiPaddle = {x:250, y:10, w:100, h:10};
 
-function initGame() {
+function resetRound() {
   score = 0; lives = 3; launched = false;
   scoreDisplay.textContent = '0'; updateLives();
   paddle.x = 250; paddle.y = 380;
@@ -184,10 +184,16 @@ function initGame() {
     bricks = [];
   }
   gameOverOverlay.classList.remove('active');
+  keys.left = false; keys.right = false;
+  gamePaused = false;
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  draw();
+}
+
+function initGame() {
+  resetRound();
   startOverlay.classList.remove('active');
   gameRunning = true;
-  gamePaused = false;
-  if (animId) cancelAnimationFrame(animId);
   loop();
 }
 
@@ -386,8 +392,8 @@ modeBtn.addEventListener('click', () => {
   mode = mode === 'breakout' ? 'pong' : 'breakout';
   modeBtn.textContent = mode === 'breakout' ? '🔄 Pong' : '🔄 Breakout';
   gameRunning = false;
+  resetRound();
   startOverlay.classList.add('active');
-  gameOverOverlay.classList.remove('active');
 });
 
 startBtn.addEventListener('click', initGame);
@@ -418,7 +424,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
   };
 }
 
-initGame();
+resetRound();
 </script>
 </body>
 </html>

@@ -363,7 +363,7 @@ function togglePause() {
 // Pause automatically when the tab loses focus; resume when it returns.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (gameRunning && !gamePaused) { autoPaused = true; togglePause(); }
+    if (gameRunning && !gamePaused) { togglePause(); autoPaused = true; }
   } else if (autoPaused) {
     togglePause();
   }
