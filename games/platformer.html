@@ -40,6 +40,7 @@
   .hud-label { color: #555; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; }
   .hud-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hud-coins .hud-value { color: #ffcc00; }
+  .hud-coins .hud-label span { color: #7a6a3a; font-variant-numeric: tabular-nums; }
   .hud-life .hud-value { color: #ff4466; }
   .hud-level .hud-value { color: #00ffff; }
   .hud-time .hud-value { color: #ff66cc; }
@@ -56,6 +57,8 @@
   .btn-restart { background: #00ffff; color: #0a0a12; box-shadow: 0 0 16px rgba(0,255,255,0.3); }
   .btn-restart:hover { box-shadow: 0 0 24px rgba(0,255,255,0.5); }
   .btn-next { background: #ffcc00; color: #0a0a12; }
+  .btn-pause { background: #aa66ff; color: #0a0a12; }
+  .btn-pause:hover { box-shadow: 0 0 24px rgba(170,102,255,0.5); }
 
   .info-bar { font-size: 0.7rem; color: #444; margin-top: 8px; line-height: 1.8; }
   .info-bar kbd { background: #1a1a2e; padding: 2px 8px; border-radius: 4px; border: 1px solid #333; color: #888; font-family: inherit; }
@@ -122,7 +125,7 @@
 
     <div class="overlay active" id="startOverlay">
       <h2 class="start-title">▶ Platformer</h2>
-      <p class="help">Jump on enemies, collect coins, and reach the flag.</p>
+      <p class="help">Jump on enemies, collect coins, and reach the flag. Checkpoints save your progress!</p>
       <div class="final-score" style="margin-bottom:14px;color:#666;font-size:0.8rem;">
         arrow keys / WASD to move · up to jump · 5 levels
       </div>
@@ -147,7 +150,7 @@
 
   <div class="hud">
     <div class="hud-left">
-      <div class="hud-coins"><div class="hud-label">Coins</div><div class="hud-value" id="coinsDisplay" aria-live="polite">0</div></div>
+      <div class="hud-coins"><div class="hud-label">Coins <span id="levelCoinsDisplay">0/8</span></div><div class="hud-value" id="coinsDisplay" aria-live="polite">0</div></div>
       <div class="hud-life"><div class="hud-label">Lives</div><div class="hud-value" id="livesDisplay" aria-live="polite">3</div></div>
     </div>
     <div class="hud-right">
@@ -158,6 +161,7 @@
 
   <div class="controls">
     <button class="btn btn-restart" id="resetBtn">Restart Level</button>
+    <button class="btn btn-pause" id="pauseBtn">⏸ Pause</button>
     <button class="btn btn-next" id="nextBtn" style="display:none;">Next Level ▶</button>
   </div>
 
@@ -180,7 +184,8 @@ const VIEW_W = 800, VIEW_H = 500;
 
 // ─── Level definitions (ASCII tile maps) ────────────────────────────────────
 // '#' solid, '=' one-way platform, 'P' player start, 'C' coin, 'E' enemy,
-// '^' hazard (spikes), 'F' flag, 'M' moving platform (horizontal)
+// '^' hazard (spikes), 'F' flag, 'M' moving platform (horizontal),
+// 'K' checkpoint, 'V' flying enemy
 const LEVELS = [
   // Level 1 - tutorial
   { name: 'First Steps', map: [
@@ -194,7 +199,7 @@ const LEVELS = [
     "#........................#",
     "#==.........=............#",
     "#..............=.........#",
-    "#....C............C......#",
+    "#....C......K.....C......#",
     "##########################",
   ]},
   // Level 2 - spikes & gaps
@@ -209,7 +214,7 @@ const LEVELS = [
     "#..^^......................#",
     "#==......==.......==.......#",
     "#....C.....C....C..........#",
-    "#..................C..C....#",
+    "#...........K......C..C....#",
     "############################",
   ]},
   // Level 3 - moving platforms
@@ -221,10 +226,10 @@ const LEVELS = [
     "#...........E................#",
     "#...M........................#",
     "#..M...........E.............#",
-    "#==.....=........F...........#",
+    "#==.....=...V....F...........#",
     "#................C..C........#",
     "#....C..C.........C..........#",
-    "#............................#",
+    "#...............K............#",
     "##############################",
   ]},
   // Level 4 - vertical challenge
@@ -236,10 +241,10 @@ const LEVELS = [
     "#...^....................#",
     "#..^^....................#",
     "#....^^.................C#",
-    "#.==.................==..#",
+    "#.==..........V......==..#",
     "#....^...................#",
     "#..^^....................#",
-    "#..^^....C..........C....#",
+    "#..^^....C...K......C....#",
     "##########################",
   ]},
   // Level 5 - final test
@@ -251,10 +256,10 @@ const LEVELS = [
     "#...E......^^......E...........#",
     "#================..............#",
     "#.........C...........C........#",
-    "#C.C.C.........................#",
+    "#C.C.C........V.......V........#",
     "#==.==.==.......==..==..==.....#",
     "#..............................#",
-    "#..............................#",
+    "#...............K..............#",
     "################################",
   ]},
 ];
@@ -267,6 +272,7 @@ const TILE_SPIKE = '^';
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const coinsDisplay = document.getElementById('coinsDisplay');
+const levelCoinsDisplay = document.getElementById('levelCoinsDisplay');
 const livesDisplay = document.getElementById('livesDisplay');
 const levelDisplay = document.getElementById('levelDisplay');
 const timeDisplay = document.getElementById('timeDisplay');
@@ -278,6 +284,7 @@ const startOverlay = document.getElementById('startOverlay');
 const gameOverOverlay = document.getElementById('gameOverOverlay');
 const winOverlay = document.getElementById('winOverlay');
 const nextBtn = document.getElementById('nextBtn');
+const pauseBtn = document.getElementById('pauseBtn');
 
 // ─── Game State ─────────────────────────────────────────────────────────────
 let levelIdx = 0;
@@ -297,9 +304,47 @@ let movers = [];       // moving platforms
 let flag = null;
 let playerStart = null;
 let levelWidth, levelHeight;
+let checkpoints = [];
+let respawnPoint = null;
+let levelCoinsTotal = 0;
+let levelCoinsTaken = 0;
+let toastText = '';
+let toastTimer = 0;
+let lastTime = 0;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+
+function showToast(text, seconds = 1.5) {
+  toastText = text;
+  toastTimer = seconds;
+}
 
 function parseLevel(map) {
-  solids = []; spikes = []; coinsList = []; enemies = []; movers = []; flag = null;
+  solids = []; spikes = []; coinsList = []; enemies = []; movers = []; checkpoints = []; flag = null;
   levelHeight = map.length;
   levelWidth = map[0].length;
   for (let y = 0; y < map.length; y++) {
@@ -312,22 +357,31 @@ function parseLevel(map) {
       else if (ch === '&') solids.push({ x: px, y: py, w: TILE, h: TILE });
       else if (ch === '^') spikes.push({ x: px, y: py, w: TILE, h: TILE });
       else if (ch === 'C') coinsList.push({ x: px + TILE / 2, y: py + TILE / 2, taken: false });
-      else if (ch === 'E' || ch === 'Q') enemies.push({ x: px + TILE / 2, y: py + TILE / 2, vx: (ch === 'Q' ? -1 : 1) * 60, w: TILE * 0.8, h: TILE * 0.8 });
+      else if (ch === 'E' || ch === 'Q') enemies.push({ x: px + TILE / 2, y: py + TILE / 2, vx: (ch === 'Q' ? -1 : 1) * 60, w: TILE * 0.8, h: TILE * 0.8, type: 'walker' });
+      else if (ch === 'V') enemies.push({ x: px + TILE / 2, y: py + TILE / 2, baseX: px + TILE / 2, baseY: py + TILE / 2, vx: 45, w: TILE * 0.8, h: TILE * 0.8, type: 'flyer', phase: Math.random() * Math.PI * 2, range: 80 });
       else if (ch === 'M') movers.push({ x: px, y: py + TILE, w: TILE * 2, h: 10, baseX: px, amp: 70, dir: 1, speed: 60 });
       else if (ch === 'F') flag = { x: px, y: py, w: TILE, h: TILE * 2 };
+      else if (ch === 'K') checkpoints.push({ x: px + TILE / 2, y: py + TILE / 2, w: TILE, h: TILE, active: false });
       else if (ch === 'P') playerStart = { x: px + TILE / 2, y: py + TILE / 2 };
     }
   }
 }
 
 // ─── Player physics ─────────────────────────────────────────────────────────
-function resetPlayer() {
+function resetPlayer(spawn) {
   jumpQueued = false;
+  const point = spawn || playerStart;
   player = {
-    x: playerStart.x, y: playerStart.y,
+    x: point.x, y: point.y,
     w: 24, h: 28, vx: 0, vy: 0,
     onGround: false, jumps: 0, dead: false, facing: 1, anim: 0,
+    invuln: spawn ? 1.2 : 0,
   };
+}
+
+function respawnPlayer() {
+  resetPlayer(respawnPoint || playerStart);
+  showToast('Respawn');
 }
 
 function rectsOverlap(a, b) {
@@ -355,10 +409,12 @@ function movePlayer(dt, keys) {
       player.vy = -jumpVel;
       player.onGround = false;
       player.jumps = 1;
+      sfx('move');
     } else if (player.jumps < 2) {
       // double jump
       player.vy = -jumpVel * 0.85;
       player.jumps = 2;
+      sfx('move');
     }
   }
 
@@ -424,12 +480,20 @@ function movePlayer(dt, keys) {
       }
     }
   }
-  if (player.y > VIEW_H) { player.dead = true; onDeath(); }
+  if (player.y > VIEW_H) { onDeath(); return; }
 }
 
 // ─── Enemies ────────────────────────────────────────────────────────────────
 function updateEnemies(dt) {
   for (const e of enemies) {
+    if (e.type === 'flyer') {
+      e.x += e.vx * dt;
+      const minX = e.baseX - e.range, maxX = e.baseX + e.range;
+      if (e.x < minX) { e.x = minX; e.vx = Math.abs(e.vx); }
+      if (e.x > maxX) { e.x = maxX; e.vx = -Math.abs(e.vx); }
+      e.y = e.baseY + Math.sin(performance.now() / 380 + e.phase) * 26;
+      continue;
+    }
     e.x += e.vx * dt;
     let blocked = false;
     if (!e.onSolid) e.onSolid = false;
@@ -456,29 +520,55 @@ function updateMovers(dt) {
 }
 
 // ─── Interactions ───────────────────────────────────────────────────────────
+function updateLevelCoinsUI() {
+  levelCoinsDisplay.textContent = `${levelCoinsTaken}/${levelCoinsTotal}`;
+}
+
 function handleInteractions() {
   if (player.dead) return;
   const pr = { x: player.x, y: player.y, w: player.w, h: player.h };
   // Spikes
-  for (const s of spikes) {
-    if (rectsOverlap(s, pr)) { onDeath(); return; }
+  if (player.invuln <= 0) {
+    for (const s of spikes) {
+      if (rectsOverlap(s, pr)) { onDeath(); return; }
+    }
   }
   // Coins
   for (const c of coinsList) {
     if (c.taken) continue;
     const cr = { x: c.x - 10, y: c.y - 10, w: 20, h: 20 };
-    if (rectsOverlap(cr, pr)) { c.taken = true; coins++; coinsDisplay.textContent = coins; }
+    if (rectsOverlap(cr, pr)) {
+      c.taken = true; coins++; levelCoinsTaken++;
+      coinsDisplay.textContent = coins;
+      updateLevelCoinsUI();
+      sfx('score');
+    }
+  }
+  // Checkpoints
+  for (const cp of checkpoints) {
+    const cr = { x: cp.x - 14, y: cp.y - 18, w: 28, h: 36 };
+    if (rectsOverlap(cr, pr)) {
+      if (!cp.active) {
+        checkpoints.forEach(c => c.active = false);
+        cp.active = true;
+        respawnPoint = { x: cp.x, y: cp.y };
+        showToast('Checkpoint!');
+        sfx('clear');
+      }
+      break;
+    }
   }
   // Enemies
   for (const e of enemies) {
     const er = { x: e.x, y: e.y, w: e.w, h: e.h };
     if (rectsOverlap(er, pr)) {
-      // stomp if falling
-      const stomp = player.vy > 0 && (player.y + player.h - e.y) < 20;
+      // stomp if falling (flyers bob, so allow a slightly larger vertical window)
+      const stomp = player.vy > 0 && (player.y + player.h - e.y) < (e.type === 'flyer' ? 30 : 20);
       if (stomp) {
         enemies = enemies.filter(x => x !== e);
         player.vy = -320;
-      } else {
+        sfx('hit');
+      } else if (player.invuln <= 0) {
         onDeath(); return;
       }
     }
@@ -498,15 +588,26 @@ function onDeath() {
   player.dead = true;
   lives--;
   livesDisplay.textContent = lives;
-  if (lives <= 0) { gameOver(); }
-  else { loadLevel(levelIdx, true); }
+  sfx('lose');
+  if (lives <= 0) { gameOver(); return; }
+  respawnPlayer();
 }
 
 function onLevelComplete() {
   if (!gameRunning) return;
+  const perfect = levelCoinsTotal > 0 && levelCoinsTaken === levelCoinsTotal;
+  let bonusMsg = '';
+  if (perfect) {
+    bonusMsg = 'Perfect! +1 Life';
+    if (lives < 5) { lives++; livesDisplay.textContent = lives; }
+    sfx('win');
+  } else {
+    sfx('clear');
+  }
   if (levelIdx >= LEVELS.length - 1) { winGame(); return; }
   levelIdx++;
   loadLevel(levelIdx);
+  if (bonusMsg) showToast(`${bonusMsg} — ${LEVELS[levelIdx].name}`, 2);
 }
 
 function gameOver() {
@@ -518,20 +619,34 @@ function gameOver() {
 
 function winGame() {
   gameRunning = false;
+  sfx('win');
   winCoins.textContent = coins;
   winTime.textContent = Math.floor(elapsed);
   winOverlay.classList.add('active');
 }
 
-function loadLevel(idx, respawnSame) {
+function restartLevel() {
+  coins = Math.max(0, coins - levelCoinsTaken);
+  coinsDisplay.textContent = coins;
+  loadLevel(levelIdx);
+}
+
+function loadLevel(idx) {
   const lvl = LEVELS[idx];
   parseLevel(lvl.map);
+  respawnPoint = { x: playerStart.x, y: playerStart.y };
   resetPlayer();
+  levelCoinsTotal = coinsList.length;
+  levelCoinsTaken = 0;
+  updateLevelCoinsUI();
   levelDisplay.textContent = (idx + 1) + '/' + LEVELS.length;
   elapsed = 0;
-  if (!respawnSame) {
-    nextBtn.style.display = 'none';
-  }
+  timeDisplay.textContent = '0';
+  gamePaused = false;
+  autoPaused = false;
+  updatePauseUI();
+  nextBtn.style.display = 'none';
+  showToast(lvl.name, 1.6);
 }
 
 function resetGame() {
@@ -617,8 +732,50 @@ function drawGame() {
     ctx.shadowBlur = 0;
   }
 
+  // Checkpoints
+  for (const cp of checkpoints) {
+    ctx.save();
+    ctx.fillStyle = cp.active ? '#66ff88' : '#445566';
+    if (cp.active) { ctx.shadowColor = '#66ff88'; ctx.shadowBlur = 12; }
+    ctx.fillRect(cp.x - 2, cp.y - 18, 4, 36);
+    ctx.beginPath();
+    ctx.moveTo(cp.x + 2, cp.y - 18);
+    ctx.lineTo(cp.x + 16, cp.y - 11);
+    ctx.lineTo(cp.x + 2, cp.y - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Enemies
   for (const e of enemies) {
+    if (e.type === 'flyer') {
+      const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+      const wing = Math.sin(performance.now() / 90 + e.phase) * 5;
+      ctx.fillStyle = '#aa66ff';
+      ctx.shadowColor = '#aa66ff'; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 10);
+      ctx.lineTo(cx + 12, cy);
+      ctx.lineTo(cx, cy + 10);
+      ctx.lineTo(cx - 12, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy - 2);
+      ctx.lineTo(cx - 22, cy - 8 - wing);
+      ctx.lineTo(cx - 8, cy + 4);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 10, cy - 2);
+      ctx.lineTo(cx + 22, cy - 8 - wing);
+      ctx.lineTo(cx + 8, cy + 4);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0a0a12';
+      ctx.fillRect(cx - 4, cy - 3, 3, 3);
+      ctx.fillRect(cx + 2, cy - 3, 3, 3);
+      continue;
+    }
     const bob = Math.sin(performance.now() / 120 + e.x) * 2;
     ctx.fillStyle = '#ff8800';
     ctx.shadowColor = '#ff8800'; ctx.shadowBlur = 8;
@@ -643,6 +800,9 @@ function drawGame() {
 
   // Player
   if (player) {
+    const blink = player.invuln > 0 && Math.floor(performance.now() / 80) % 2 === 0;
+    ctx.save();
+    if (blink) ctx.globalAlpha = 0.35;
     const bobY = player.onGround ? 0 : Math.sin(performance.now() / 60) * 1.5;
     const px = player.x, py = player.y + bobY;
     // body
@@ -660,18 +820,59 @@ function drawGame() {
     ctx.fillStyle = '#00dddd';
     ctx.fillRect(px + 4, py + player.h - 8, 6, 8);
     ctx.fillRect(px + player.w - 10, py + player.h - 8, 6, 8);
+    ctx.restore();
   }
 
   ctx.restore();
+
+  // Toast message
+  if (toastText && toastTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, toastTimer * 2);
+    ctx.fillStyle = '#66ff88';
+    ctx.shadowColor = '#66ff88'; ctx.shadowBlur = 14;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(toastText, VIEW_W / 2, 54);
+    ctx.restore();
+  }
 }
 
 function drawAll() {
   drawGame();
+  if (gamePaused && gameRunning) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,8,15,0.6)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#00ffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#00ffff'; ctx.shadowBlur = 16;
+    ctx.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2 + 4);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#888';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Press P or tap Resume to continue', VIEW_W / 2, VIEW_H / 2 + 34);
+    ctx.restore();
+  }
 }
 
 // ─── Main loop ──────────────────────────────────────────────────────────────
 const keys = { left: false, right: false, jump: false, jumpHeld: false };
 let jumpQueued = false;
+
+function updatePauseUI() {
+  pauseBtn.textContent = gamePaused ? '▶ Resume' : '⏸ Pause';
+}
+
+function togglePause() {
+  if (!gameRunning) return;
+  autoPaused = false;
+  gamePaused = !gamePaused;
+  updatePauseUI();
+  if (!gamePaused) lastTime = performance.now();
+  drawAll();
+}
 
 function loop(now) {
   if (!gameRunning) return;
@@ -680,6 +881,8 @@ function loop(now) {
   lastTime = now;
   elapsed += dt;
   timeDisplay.textContent = Math.floor(elapsed);
+  if (player && player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+  if (toastTimer > 0) toastTimer = Math.max(0, toastTimer - dt);
 
   updateMovers(dt);
   movePlayer(dt, keys);
@@ -697,6 +900,8 @@ function startGame() {
   winOverlay.classList.remove('active');
   gameRunning = true;
   gamePaused = false;
+  autoPaused = false;
+  updatePauseUI();
   lastTime = performance.now();
   requestAnimationFrame(loop);
 }
@@ -715,8 +920,8 @@ function setKey(e, val) {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'r' || e.key === 'R') { loadLevel(levelIdx, true); return; }
-  if (e.key === 'p' || e.key === 'P') { if (gameRunning) { autoPaused = false; gamePaused = !gamePaused; } return; }
+  if (e.key === 'r' || e.key === 'R') { if (gameRunning) restartLevel(); return; }
+  if (e.key === 'p' || e.key === 'P') { if (gameRunning) togglePause(); return; }
   setKey(e, true);
 });
 document.addEventListener('keyup', (e) => setKey(e, false));
@@ -724,10 +929,16 @@ document.addEventListener('keyup', (e) => setKey(e, false));
 // Pause automatically when the tab loses focus; resume when it returns.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (gameRunning && !gamePaused) { autoPaused = true; gamePaused = true; }
+    if (gameRunning && !gamePaused) {
+      autoPaused = true;
+      gamePaused = true;
+      updatePauseUI();
+    }
   } else if (autoPaused) {
     autoPaused = false;
     gamePaused = false;
+    lastTime = performance.now();
+    updatePauseUI();
   }
 });
 
@@ -751,7 +962,8 @@ addTouch('touchJump', (v) => {
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn2').addEventListener('click', startGame);
-document.getElementById('resetBtn').addEventListener('click', () => { if (gameRunning) loadLevel(levelIdx, true); });
+resetBtn.addEventListener('click', () => { if (gameRunning) restartLevel(); });
+pauseBtn.addEventListener('click', togglePause);
 nextBtn.addEventListener('click', () => { if (gameRunning) { levelIdx++; loadLevel(levelIdx); } });
 
 // Initial render

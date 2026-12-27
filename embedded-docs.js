@@ -136,9 +136,13 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 - **Aim & Shoot** — aim with mouse or touch; a dotted guide (with one-bounce off the wall) shows the trajectory
 - **Cluster Popping** — shooting a bubble into a group of 3+ same color pops the whole cluster
 - **Floating-Group Drops** — any bubbles disconnected from the ceiling fall away for bonus points
-- **Progressive Waves** — score drives level-ups with an expanding color pool
+- **Progressive Waves** — score drives level-ups every 80 points; the color pool expands from 4 to 7 colors as you level up
 - **Color Queue** — see the current and upcoming bubble colors
-- **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a bomb (max 3 charges); firing it removes every bubble matching the current color for 10 pts each
+- **Combo Multiplier** — consecutive shots or power-up uses that pop or drop bubbles build a combo up to ×5; a missed shot resets it
+- **Rainbow Bomb Power-Up** — clearing a cluster of 4+ bubbles charges a rainbow bomb (max 3 charges); firing it removes every bubble matching the current color (and drops anything left floating)
+- **Blast Bomb Power-Up** — clearing a cluster of 5+ bubbles charges a blast bomb (max 3 charges); arm it with the button or <kbd>B</kbd>, then shoot to detonate on impact and clear bubbles around the landing point (a blast that hits nothing refunds its charge)
+- **Particles & Screen Shake** — burst particles and screen shake on large pops and bomb blasts (reduced when \`prefers-reduced-motion\` is on)
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
 - **Persistent High Score** — saved to \`localStorage\` (\`mg_bubble_shooter_high\`; legacy \`neon_bubble_high\` is migrated on first load)
 - **Start & Game-Over Overlays** — with new-high-score badge
 
@@ -150,16 +154,20 @@ A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce tra
 | Shoot | **Click** (or **Space** / **↑**) |
 | Move shooter | **← →** arrow keys |
 | Rainbow Bomb | Click the **⚡ Rainbow Bomb** button |
+| Blast Bomb | Click the **💣 Blast Bomb** button (or press **B** to arm/disarm), then shoot |
 
 ## Scoring
 
-| Action | Points |
+Base points are multiplied by the current combo multiplier (up to ×5):
+
+| Action | Base points |
 |---|---|
 | Pop a cluster of 3+ | 10 × bubbles popped |
 | Dropped (floating) group | 5 × bubbles dropped |
-| Rainbow Bomb fire | 10 × bubbles removed |
+| Rainbow Bomb fire | 10 × bubbles removed (+ drops) |
+| Blast Bomb blast | 15 × bubbles removed (+ drops) |
 
-Your level advances every 80 points, and the highest score is saved as your best.
+Your level advances every 80 points, expanding the active color pool.
 
 ## Tech Stack
 
@@ -176,10 +184,10 @@ games/bubble-shooter.html
 
 ## Possible Enhancements
 
-- Additional power-ups (bomb, color erase)
+- Additional power-ups (color erase, queue swap)
 - One-bounce wall indicator refinement
-- Combo/multiplier bonuses for back-to-back pops
-- Ambient particle effects and screen shake on large pops
+- Daily seeded challenge mode
+- Boss bubbles / armored bubbles on higher levels
 `,
   'cellular-automata': `# 🌊 Cellular Automata
 
@@ -720,13 +728,17 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **One-Way Platforms** — jump up through, land on top
 - **Moving Platforms** — riding horizontal platforms
 - **5 Handcrafted Levels** — tutorial, spike alley, moving ground, vertical climb, final sprint
-- **Enemies** — stomp to defeat, or take damage by touching them
+- **Enemies** — walkers stomp to defeat; flying enemies hover and patrol in later levels
 - **Hazards** — spike traps
-- **Collectibles** — coins scattered through each level
-- **Lives & Respawn** — lose a life on death, respawn at the level start
+- **Collectibles** — coins scattered through each level, with a per-level counter in the HUD
+- **Perfect Clear Bonus** — collect every coin in a level to earn +1 life (max 5 lives)
+- **Checkpoints** — touch a checkpoint flag to save your respawn point for the level
+- **Lives & Respawn** — lose a life on death, respawn at the last checkpoint (or level start) with brief invulnerability; defeated enemies stay defeated, collected coins stay collected, and the timer keeps running
 - **Goal Flag** — touch it to clear the level
 - **Camera** — smooth-following camera with level bounds
 - **Touch Controls** — on-screen left / right / jump buttons for mobile
+- **Pause Button & Overlay** — pause/resume from the controls bar or with P; auto-pauses when the tab loses focus
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
 
 ## Controls
 
@@ -734,16 +746,21 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 |---|---|
 | **← →** or **A D** | Move |
 | **↑ / Space** or **W** | Jump (press mid-air to double jump) |
-| **R** | Restart the level |
+| **R** | Restart the level from the start |
 | **P** | Pause / resume |
 | Touch buttons | ◀ ▶ move · ⤒ jump |
+| On-screen buttons | Restart Level · Pause/Resume |
 
 ## Gameplay Tips
 
 - Wait for moving platforms to align before jumping.
-- Stomp enemies from above to defeat them safely.
+- Stomp enemies from above to defeat them safely; flying enemies can be stomped too.
 - Double jump is essential on the vertical climb level.
-- Coins carry over between levels; lives are shared across all levels.
+- Coins carry over between levels; the HUD shows coins collected in the current level.
+- Touch the checkpoint flag mid-level so a death sends you back there instead of the start. Respawning keeps your coins and defeated enemies, and the timer keeps running.
+- Collect all coins in a level for a +1 life perfect bonus.
+- Restarting a level (R / Restart Level) resets its checkpoints, coins, and enemies, and removes coins collected during that attempt from the total.
+- Flying enemies patrol a short range around their spawn point and can be stomped from above like walkers.
 
 ## Win / Lose
 
@@ -755,7 +772,7 @@ A single-file HTML/JS 2D platformer with gravity physics, double jump, enemies, 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Levels**: ASCII tile maps parsed at runtime
+- **Levels**: ASCII tile maps parsed at runtime (\`#\` solid, \`=\` one-way, \`^\` spikes, \`C\` coin, \`E\` walker, \`V\` flyer, \`M\` mover, \`K\` checkpoint, \`F\` flag, \`P\` start)
 
 ## File
 
@@ -765,11 +782,10 @@ games/platformer.html
 
 ## Possible Enhancements
 
-- Coins-per-level completion tracking
-- More enemy AI (jumping, flying)
-- Checkpoint flags within levels
+- Jumping / charging enemy AI types
 - Water/fall-through tiles and secret areas
-- Sound effects and music
+- More levels beyond the 5-level campaign
+- Level editor / custom map sharing
 `,
   'pong-breakout': `# 🏓 Pong / Breakout
 
@@ -940,9 +956,17 @@ A single-file HTML/JS implementation of the classic retro fixed-canvas shooter w
 - **UFO Bonus** — a flying saucer crosses the top for bonus points
 - **Progressive Waves** — enemies speed up and fire more aggressively each wave
 - **Player Ship** — move with arrows/touch and hold to auto-fire
+- **Power-Up Drops** — destroyed invaders can drop falling pickups (UFOs and bosses always drop one):
+  - **✦ Spread** — triple-shot fan for 10 seconds
+  - **⧫ Double** — twin parallel shots for 10 seconds
+  - **🛡 Shield** — absorbs one hit from an enemy bullet or invader
+- **Boss Waves** — every 3rd wave spawns a moving boss invader with an HP bar that fires spread shots
+- **Wave Clear Bonus** — +100 points and a wave banner when a formation (and boss) is cleared
+- **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
+- **Pause Overlay** — visible PAUSED screen; auto-pauses when the tab loses focus
 - **Neon Explosion Particles** — every hit bursts into glowing particles
 - **3 Lives** — lose a life when shot or when the formation reaches the player
-- **Persistent High Score** — saved to \`localStorage\`
+- **Persistent High Score** — saved to \`localStorage\` (canonical \`mg_space_invaders_high\`; legacy \`space_invaders_high\` migrated once)
 
 ## Controls
 
@@ -962,13 +986,18 @@ A single-file HTML/JS implementation of the classic retro fixed-canvas shooter w
 | Middle-row invader | 20 |
 | Top-row invader | 30 |
 | UFO | 150 + wave bonus |
+| Power-up pickup | 25 |
+| Boss invader | 300 + 50 × wave |
+| Wave cleared | 100 |
+
+Power-up timers and shield charges reset when you lose a life.
 
 ## Tech Stack
 
 - **Language**: Vanilla JavaScript (ES6)
 - **Rendering**: Canvas 2D API
 - **Dependencies**: None — single self-contained HTML file
-- **Storage**: \`localStorage\` for high score
+- **Storage**: \`localStorage\` (\`mg_space_invaders_high\`; legacy \`space_invaders_high\` read once and migrated)
 
 ## File
 
@@ -978,9 +1007,10 @@ games/space-invaders.html
 
 ## Possible Enhancements
 
-- Power-ups (double-shot, shields, spread fire)
-- Boss invader encounters every few waves
-- Sound effects via the Web Audio API
+- More enemy bullet patterns (aimed shots, lasers)
+- Local top-5 high-score table
+- Additional boss varieties and weak points
+- Repair/refresh shields between waves
 `,
   'sudoku': `# 🧩 Neon Sudoku
 
