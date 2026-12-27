@@ -71,4 +71,3 @@ games/asteroids.html
 - Power-up pickups (shield, spread shot, hyperspace)
 - UFO enemies that shoot back
 - Different asteroid sizes/colors per wave
-- Per-wave backgrounds / parallax starfields

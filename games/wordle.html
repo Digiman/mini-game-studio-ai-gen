@@ -347,13 +347,16 @@ let keyStates = {};   // letter -> 'correct' | 'present' | 'absent'
 const STATS_KEY = 'mg_wordle_stats';
 function loadStats() {
   try {
-    let raw = localStorage.getItem(STATS_KEY);
-    if (raw === null) {
-      const legacy = localStorage.getItem('wordle_stats');
-      if (legacy !== null) { raw = legacy; localStorage.setItem(STATS_KEY, legacy); }
+    const raw = localStorage.getItem(STATS_KEY);
+    if (raw !== null) return JSON.parse(raw);
+    const legacy = localStorage.getItem('wordle_stats');
+    if (legacy !== null) {
+      const parsed = JSON.parse(legacy);
+      localStorage.setItem(STATS_KEY, legacy);
+      return parsed;
     }
-    return JSON.parse(raw || '{}');
-  } catch (e) { return {}; }
+  } catch (e) { /* corrupt or unavailable storage */ }
+  return {};
 }
 function saveStats(st) { localStorage.setItem(STATS_KEY, JSON.stringify(st)); }
 let stats = Object.assign({ played: 0, wins: 0, currentStreak: 0, maxStreak: 0, lastResult: null, dist: [0,0,0,0,0,0] }, loadStats());

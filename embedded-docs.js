@@ -125,8 +125,7 @@ games/asteroids.html
 
 - Power-up pickups (shield, spread shot, hyperspace)
 - UFO enemies that shoot back
-- Different asteroid sizes/colors per wave
-- Per-wave backgrounds / parallax starfields`,
+- Different asteroid sizes/colors per wave`,
   'bubble-shooter': `# 🫧 Neon Bubble Shooter
 
 A single-file HTML/JS bubble shooter with a hexagonal grid arena, one-bounce trajectory guide, cluster popping, floating-group drops, and escalating waves.
@@ -982,7 +981,6 @@ games/space-invaders.html
 - Power-ups (double-shot, shields, spread fire)
 - Boss invader encounters every few waves
 - Sound effects via the Web Audio API
-- Local top-5 high-score table
 `,
   'sudoku': `# 🧩 Neon Sudoku
 

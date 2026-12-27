@@ -152,7 +152,7 @@
     </div>
     <div class="hud-right">
       <div class="hud-level"><div class="hud-label">Level</div><div class="hud-value" id="levelDisplay" aria-live="polite">1/5</div></div>
-      <div class="hud-time"><div class="hud-label">Time</div><div class="hud-value" id="timeDisplay" aria-live="polite">0</div></div>
+      <div class="hud-time"><div class="hud-label">Time</div><div class="hud-value" id="timeDisplay">0</div></div>
     </div>
   </div>
 
@@ -735,9 +735,9 @@ document.addEventListener('visibilitychange', () => {
 function addTouch(id, check) {
   const el = document.getElementById(id);
   if (el) {
-    el.addEventListener('touchstart', (e) => { e.preventDefault(); check(true); });
-    el.addEventListener('touchend', (e) => { e.preventDefault(); check(false); });
-    el.addEventListener('touchcancel', (e) => { e.preventDefault(); check(false); });
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); check(true); }, { passive: false });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); check(false); }, { passive: false });
+    el.addEventListener('touchcancel', (e) => { e.preventDefault(); check(false); }, { passive: false });
   }
 }
 addTouch('touchLeft', (v) => { keys.left = v; });
