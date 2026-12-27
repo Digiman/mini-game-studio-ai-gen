@@ -46,6 +46,10 @@
   }
   .hud .timer { font-variant-numeric: tabular-nums; color: #00ffff; font-weight: 700; }
   .hud .best { color: #ffcc00; font-weight: 700; }
+  .status-msg {
+    min-height: 1.2em; margin: 2px 0 6px; font-size: 0.72rem; color: #ffcc00;
+    letter-spacing: 0.3px;
+  }
 
   .board-wrap {
     position: relative; display: inline-block;
@@ -161,6 +165,7 @@
     <div class="timer" id="timerDisplay" aria-live="polite">00:00</div>
     <div class="best"><span id="bestLabel">Best</span> <span id="bestDisplay">–</span></div>
   </div>
+  <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
 
   <div class="board-wrap">
     <table class="board" id="board"></table>
@@ -170,6 +175,9 @@
       <button class="btn btn-secondary" id="noteBtn">✎ Notes</button>
       <button class="btn btn-secondary" id="hintBtn">💡 Hint</button>
       <button class="btn btn-secondary" id="eraseBtn">⌫ Erase</button>
+      <button class="btn btn-secondary" id="autoNotesBtn">🧠 Auto Notes</button>
+      <button class="btn btn-secondary" id="exportBtn">📋 Copy</button>
+      <button class="btn btn-secondary" id="importBtn">📥 Paste</button>
     </div>
 
     <div class="numpad" id="numpad"></div>
@@ -192,7 +200,7 @@
 
   <div class="key-hint">
     <kbd>1</kbd>–<kbd>9</kbd> place number · <kbd>Del</kbd>/<kbd>Backspace</kbd> erase ·
-    <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>N</kbd> notes · <kbd>H</kbd> hint
+    <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>N</kbd> notes · <kbd>H</kbd> hint · <kbd>A</kbd> auto notes · <kbd>Z</kbd> undo
   </div>
 </div>
 
@@ -215,6 +223,10 @@ const undoBtn = document.getElementById('undoBtn');
 const noteBtn = document.getElementById('noteBtn');
 const hintBtn = document.getElementById('hintBtn');
 const eraseBtn = document.getElementById('eraseBtn');
+const autoNotesBtn = document.getElementById('autoNotesBtn');
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+const statusMsg = document.getElementById('statusMsg');
 const numpadEl = document.getElementById('numpad');
 const timerDisplay = document.getElementById('timerDisplay');
 const bestDisplay = document.getElementById('bestDisplay');
@@ -235,7 +247,40 @@ let notesMode = false;
 let gameRunning = false;
 let mistakes = 0;
 let bestTime = null;
-let history = [];      // undo stack {r,c,prevVal,prevNotes}
+let history = [];      // undo stack {r,c,prevVal,prevNotes} or {batch:[...]}
+let statusTimer = null;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+
+function showMsg(text, ms = 2400) {
+  statusMsg.textContent = text;
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { statusMsg.textContent = ''; statusTimer = null; }, ms);
+}
 
 // ─── Generator (verified: solve + symmetry removal + uniqueness) ─────────────
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -380,7 +425,10 @@ function peerSet(r,c){
 }
 
 function selectCell(r,c){
-  if(puzzle[r][c]===0) selected={r,c};
+  if(puzzle[r][c]===0){
+    if(!selected || selected.r!==r || selected.c!==c){ sfx('move'); }
+    selected={r,c};
+  }
   renderBoard();
 }
 
@@ -393,6 +441,7 @@ function placeNumber(n){
     history.push({r,c,prevVal:grid[r][c],prevNotes:new Set(notesGrid[r][c])});
     if(notesGrid[r][c].has(n))notesGrid[r][c].delete(n);
     else notesGrid[r][c].add(n);
+    sfx('move');
     renderBoard();
     return;
   }
@@ -404,7 +453,8 @@ function placeNumber(n){
     const pr=Math.floor(idx/9), pc=idx%9;
     if(notesGrid[pr][pc].has(n) && grid[pr][pc]===0) notesGrid[pr][pc].delete(n);
   });
-  if(grid[r][c]!==solution[r][c]) mistakes++;
+  if(grid[r][c]!==solution[r][c]){ mistakes++; sfx('hit'); }
+  else { sfx('score'); }
   mistakeDisplay.textContent=mistakes;
   renderBoard();
   if(isComplete()) win();
@@ -417,14 +467,20 @@ function erase(){
   if(grid[r][c]===0) return;
   history.push({r,c,prevVal:grid[r][c],prevNotes:new Set(notesGrid[r][c])});
   grid[r][c]=0;
+  sfx('move');
   renderBoard();
 }
 
 function undo(){
   const last=history.pop();
   if(!last) return;
-  grid[last.r][last.c]=last.prevVal;
-  notesGrid[last.r][last.c]=last.prevNotes;
+  if(last.batch){
+    for(const e of last.batch){ grid[e.r][e.c]=e.prevVal; notesGrid[e.r][e.c]=e.prevNotes; }
+  } else {
+    grid[last.r][last.c]=last.prevVal;
+    notesGrid[last.r][last.c]=last.prevNotes;
+  }
+  sfx('move');
   renderBoard();
 }
 
@@ -436,11 +492,123 @@ function hint(){
   grid[r][c]=solution[r][c];
   const cell=boardEl.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
   if(cell) cell.classList.add('solved');
+  sfx('clear');
   renderBoard();
   if(isComplete()) win();
 }
 
-function toggleNotes(){ if(gameRunning) notesMode=!notesMode; noteBtn.classList.toggle('active',notesMode); }
+function toggleNotes(){ if(gameRunning){ notesMode=!notesMode; noteBtn.classList.toggle('active',notesMode); sfx('move'); } }
+
+function autoNotes(){
+  if(!gameRunning) return;
+  const batch=[];
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    if(puzzle[r][c]!==0 || grid[r][c]!==0) continue;
+    const prev=new Set(notesGrid[r][c]);
+    const next=new Set();
+    for(let n=1;n<=9;n++) if(cellValid(r,c,n,grid)) next.add(n);
+    let same=prev.size===next.size;
+    if(same){ for(const v of next) if(!prev.has(v)){ same=false; break; } }
+    if(!same){
+      batch.push({r,c,prevVal:grid[r][c],prevNotes:prev,nextNotes:next});
+      notesGrid[r][c]=next;
+    }
+  }
+  if(!batch.length){ showMsg('Candidates already up to date'); return; }
+  history.push({batch});
+  notesMode=true;
+  noteBtn.classList.add('active');
+  renderBoard();
+  showMsg('Candidates filled');
+  sfx('clear');
+}
+
+// ─── Export / import ─────────────────────────────────────────────────────────
+function buildExportString(){
+  const p=puzzle.map(row=>row.join('')).join('');
+  const s=solution.map(row=>row.join('')).join('');
+  return `NS1:${difficulty}:${p}:${s}`;
+}
+
+async function exportPuzzle(){
+  if(!puzzle.length) return;
+  const text=buildExportString();
+  try {
+    if(!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(text);
+  } catch(e) {
+    try {
+      const ta=document.createElement('textarea');
+      ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      const ok=document.execCommand('copy');
+      ta.remove();
+      if(!ok) throw new Error('copy failed');
+    } catch(e2) {
+      showMsg('Copy failed');
+      return;
+    }
+  }
+  showMsg('Puzzle string copied!');
+  sfx('score');
+}
+
+function parseExportString(raw){
+  if(typeof raw!=='string') return null;
+  const parts=raw.trim().split(':');
+  if(parts.length!==4 || parts[0]!=='NS1' || !DIFFS[parts[1]]) return null;
+  const pstr=parts[2], sstr=parts[3];
+  if(!/^[0-9]{81}$/.test(pstr) || !/^[1-9]{81}$/.test(sstr)) return null;
+  const toGrid=(str)=>Array.from({length:9},(_,r)=>str.slice(r*9,r*9+9).split('').map(Number));
+  const p=toGrid(pstr), s=toGrid(sstr);
+  for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+    if(p[r][c]!==0 && p[r][c]!==s[r][c]) return null;
+    for(let i=0;i<9;i++){
+      if(i!==c && s[r][i]===s[r][c]) return null;
+      if(i!==r && s[i][c]===s[r][c]) return null;
+    }
+  }
+  for(let br=0;br<3;br++) for(let bc=0;bc<3;bc++){
+    const seen=new Set();
+    for(let i=0;i<3;i++) for(let j=0;j<3;j++){
+      const v=s[br*3+i][bc*3+j];
+      if(seen.has(v)) return null;
+      seen.add(v);
+    }
+  }
+  return { diff: parts[1], puzzle: p, solution: s };
+}
+
+function applyImported(data){
+  stopTimer();
+  difficulty=data.diff;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.toggle('active', b.dataset.diff===difficulty));
+  puzzle=data.puzzle.map(r=>r.slice());
+  solution=data.solution.map(r=>r.slice());
+  grid=puzzle.map(r=>r.slice());
+  notesGrid=Array.from({length:9},()=>Array.from({length:9},()=>new Set()));
+  selected=null; mistakes=0; history=[]; notesMode=false;
+  noteBtn.classList.remove('active');
+  mistakeDisplay.textContent='0';
+  bestTime=loadBest();
+  updateBestDisplay();
+  buildBoard();
+  startOverlay.classList.remove('active');
+  winOverlay.classList.remove('active');
+  gameRunning=true;
+  startTimer();
+  showMsg('Imported puzzle (' + DIFFS[difficulty].label + ')');
+  sfx('clear');
+}
+
+function importPuzzle(){
+  let raw=null;
+  try { raw=prompt('Paste Sudoku export string (NS1:...):', ''); } catch(e){ raw=null; }
+  if(raw===null) return;
+  const data=parseExportString(raw);
+  if(!data){ showMsg('Invalid Sudoku string'); sfx('hit'); return; }
+  applyImported(data);
+}
 
 // ─── Timer ───────────────────────────────────────────────────────────────────
 let startTime=0, timerId=null, elapsed=0;
@@ -473,6 +641,7 @@ function newGame(){
   notesGrid=Array.from({length:9},()=>Array.from({length:9},()=>new Set()));
   selected=null; mistakes=0; history=[];
   mistakeDisplay.textContent='0';
+  statusMsg.textContent='';
   bestTime=loadBest();
   updateBestDisplay();
   buildBoard();
@@ -486,32 +655,32 @@ function generateSolutionFromPuzzle(){
     for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(g[br+i][bc+j]===v&&!(br+i===r&&bc+j===c))return false;
     return true;
   };
-  const candidates=Array.from({length:9},()=>Array.from({length:9},()=>[1,2,3,4,5,6,7,8,9]));
-  function solve(){
-    let bestCell=null,bestCount=10;
-    for(let r=0;r<9;r++)for(let c=0;c<9;c++){
-      if(g[r][c]!==0)continue;
-      const list=candidates[r][c].filter(v=>ok(r,c,v));
-      candidates[r][c]=list;
-      if(list.length<bestCount){bestCount=list.length;bestCell={r,c};}
-      if(bestCount===1)break;
-    }
-    if(!bestCell) return true;
-    const {r,c}=bestCell;
-    for(const v of shuffle(candidates[r][c])){
-      if(ok(r,c,v)){
-        g[r][c]=v;
-        if(solve())return true;
-        g[r][c]=0;
+  function fill(){
+    let bestR=-1,bestC=-1,bestCands=null;
+    for(let r=0;r<9;r++) for(let c=0;c<9;c++){
+      if(g[r][c]!==0) continue;
+      const cands=[];
+      for(let v=1;v<=9;v++) if(ok(r,c,v)) cands.push(v);
+      if(cands.length===0) return false;
+      if(!bestCands || cands.length<bestCands.length){
+        bestR=r; bestC=c; bestCands=cands;
       }
+    }
+    if(!bestCands) return true;
+    for(const v of shuffle(bestCands)){
+      g[bestR][bestC]=v;
+      if(fill()) return true;
+      g[bestR][bestC]=0;
     }
     return false;
   }
-  solve();return g;
+  fill();
+  return g;
 }
 
 function win(){
   gameRunning=false; stopTimer();
+  sfx('win');
   const time=Math.max(0,Math.floor((Date.now()-startTime)/1000));
   finalTime.textContent=fmt(time);
   finalDiff.textContent=DIFFS[difficulty].label;
@@ -585,6 +754,7 @@ document.addEventListener('keydown',(e)=>{
     case 'ArrowRight': e.preventDefault(); moveSelected(0,1); break;
     case 'n': case 'N': e.preventDefault(); toggleNotes(); break;
     case 'h': case 'H': e.preventDefault(); hint(); break;
+    case 'a': case 'A': e.preventDefault(); autoNotes(); break;
     case 'z': case 'Z': e.preventDefault(); undo(); break;
   }
 });
@@ -603,6 +773,9 @@ undoBtn.addEventListener('click',undo);
 noteBtn.addEventListener('click',toggleNotes);
 hintBtn.addEventListener('click',hint);
 eraseBtn.addEventListener('click',erase);
+autoNotesBtn.addEventListener('click',autoNotes);
+exportBtn.addEventListener('click',exportPuzzle);
+importBtn.addEventListener('click',importPuzzle);
 
 // ─── Initial preview (not running) ───────────────────────────────────────────
 newGame();

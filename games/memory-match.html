@@ -51,6 +51,7 @@
   .hud-value { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hud-moves .hud-value { color: #ffcc00; }
   .hud-pairs .hud-value { color: #66ff88; }
+  .hud-best .hud-value { color: #ff00cc; }
   .hud-timer .hud-value { color: #4488ff; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
   .btn {
@@ -75,6 +76,7 @@
   .overlay .win-title { background: linear-gradient(90deg, #ffcc00, #66ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .overlay p { color: #888; font-size: 0.9rem; margin-bottom: 12px; }
   .overlay p span { color: #ffcc00; font-weight: 700; }
+  .overlay .best-line { color: #ff00cc; font-size: 0.78rem; font-weight: 700; margin-top: -6px; }
   .game-wrapper { position: relative; }
   @media (max-width: 500px) {
     .card { font-size: 1.3rem; }
@@ -99,12 +101,14 @@
     <div class="overlay" id="winOverlay" aria-live="assertive">
       <h2 class="win-title">🎉 You Win!</h2>
       <p>Completed in <span id="finalMoves">0</span> moves · <span id="finalTime">0s</span></p>
+      <p class="best-line" id="finalBest"></p>
       <button class="btn btn-new" id="winPlayBtn">▶ Play Again</button>
     </div>
   </div>
   <div class="hud">
     <div class="hud-moves"><div class="hud-label">Moves</div><div class="hud-value" id="movesDisplay" aria-live="polite">0</div></div>
     <div class="hud-pairs"><div class="hud-label">Pairs</div><div class="hud-value" id="pairsDisplay" aria-live="polite">0/8</div></div>
+    <div class="hud-best"><div class="hud-label">Best</div><div class="hud-value" id="bestDisplay">–</div></div>
     <div class="hud-timer"><div class="hud-label">Time</div><div class="hud-value" id="timerDisplay" aria-live="polite">0s</div></div>
   </div>
   <div class="controls">
@@ -117,7 +121,9 @@ const EMOJIS = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','
 const gridEl = document.getElementById('grid');
 const movesDisplay = document.getElementById('movesDisplay');
 const pairsDisplay = document.getElementById('pairsDisplay');
+const bestDisplay = document.getElementById('bestDisplay');
 const timerDisplay = document.getElementById('timerDisplay');
+const finalBest = document.getElementById('finalBest');
 const newBtn = document.getElementById('newBtn');
 const sizeBtn = document.getElementById('sizeBtn');
 const winOverlay = document.getElementById('winOverlay');
@@ -137,6 +143,44 @@ let timerWasRunning = false; // timer state across tab switches
 let lock = false;
 let flipTimeout = null;
 let winTimeout = null;
+let bestTime = null;
+
+// ── SFX (inline, copied per game: lazy AudioContext + tiny synth) ──
+let sfxCtx = null;
+function sfx(type) {
+  try {
+    if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    const defs = {
+      move:  { type: 'square',  freq: 220, dur: 0.06, vol: 0.03 },
+      score: { type: 'triangle',freq: 660, dur: 0.10, vol: 0.05 },
+      clear: { type: 'sawtooth',freq: 520, dur: 0.08, vol: 0.04 },
+      hit:   { type: 'square',  freq: 140, dur: 0.10, vol: 0.06 },
+      lose:  { type: 'sawtooth',freq: 180, dur: 0.25, vol: 0.06 },
+      win:   { type: 'triangle',freq: 880, dur: 0.20, vol: 0.06 },
+    };
+    const d = defs[type] || defs.move;
+    o.type = d.type; o.frequency.value = d.freq;
+    g.gain.setValueAtTime(d.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d.dur);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t); o.stop(t + d.dur + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+
+function bestKeyFor(size) { return 'mg_memory_match_best_' + size; }
+function loadBest() {
+  try {
+    const v = localStorage.getItem(bestKeyFor(gridSize));
+    return v === null ? null : parseInt(v, 10);
+  } catch (e) { return null; }
+}
+function updateBestDisplay() {
+  bestDisplay.textContent = bestTime === null ? '–' : bestTime + 's';
+}
 
 function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.random() * (i+1) | 0; [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 
@@ -147,6 +191,9 @@ function initGame() {
   timerInterval = null; flipTimeout = null; winTimeout = null;
   timer = 0; moves = 0; pairs = 0; timerWasRunning = false;
   flipped = []; matched = new Set(); lock = false;
+  bestTime = loadBest();
+  updateBestDisplay();
+  finalBest.textContent = '';
   const total = gridSize * gridSize;
   const pairCount = total / 2;
   const emojis = shuffle([...EMOJIS]).slice(0, pairCount);
@@ -176,6 +223,7 @@ function flipCard(idx) {
   const el = gridEl.children[idx];
   el.textContent = cards[idx];
   el.classList.add('flipped');
+  sfx('move');
   flipped.push(idx);
   if (flipped.length === 2) {
     moves++;
@@ -187,16 +235,27 @@ function flipCard(idx) {
       if (gridEl.children[a]) gridEl.children[a].classList.add('matched');
       if (gridEl.children[b]) gridEl.children[b].classList.add('matched');
       flipped = []; lock = false; pairs++;
+      sfx('score');
       pairsDisplay.textContent = `${pairs}/${cards.length/2}`;
       if (matched.size === cards.length) {
         clearInterval(timerInterval);
         timerWasRunning = false;
+        sfx('win');
         finalMoves.textContent = moves;
         finalTime.textContent = timer + 's';
+        let isNewBest = false;
+        if (bestTime === null || timer < bestTime) {
+          bestTime = timer;
+          try { localStorage.setItem(bestKeyFor(gridSize), String(bestTime)); } catch (e) { /* storage unavailable */ }
+          isNewBest = true;
+        }
+        updateBestDisplay();
+        finalBest.textContent = isNewBest ? '★ New Best Time!' : (bestTime !== null ? 'Best: ' + bestTime + 's' : '');
         winTimeout = setTimeout(() => { winOverlay.classList.add('active'); winTimeout = null; }, 400);
       }
     } else {
       const [a, b] = flipped;
+      sfx('hit');
       flipTimeout = setTimeout(() => {
         if (a !== undefined && b !== undefined && gridEl.children[a] && gridEl.children[b]) {
           gridEl.children[a].textContent = '';
@@ -215,6 +274,7 @@ function cycleSize() {
   const idx = sizes.indexOf(gridSize);
   gridSize = sizes[(idx + 1) % sizes.length];
   sizeBtn.textContent = `${gridSize}×${gridSize}`;
+  sfx('move');
   initGame();
 }
 
