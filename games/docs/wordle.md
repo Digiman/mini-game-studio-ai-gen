@@ -9,7 +9,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Daily & Random Modes** — a date-seeded daily word plus unlimited random games (random avoids repeating the previous answer)
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
-- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position; setting persists in `localStorage` (`mg_wordle_hard`)
+- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position. Can be changed before the first guess of a game (locked while a game is in progress); setting persists in `localStorage` (`mg_wordle_hard`)
 - **Share Result** — copy an emoji grid summary of the game to the clipboard from the result overlay
 - **Sound Effects** — Web Audio synth SFX via the inline `sfx()` helper
 - **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
@@ -25,7 +25,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 | **Enter** | Submit guess |
 | **Backspace** | Delete last letter |
 | Tap keys (touch) | On-screen keyboard |
-| **Hard: On/Off** | Toggle Hard Mode |
+| **Hard: On/Off** | Toggle Hard Mode (before first guess, or start a new game) |
 | **📋 Share Result** | Copy emoji grid after a game ends |
 
 ## Scoring

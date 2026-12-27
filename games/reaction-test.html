@@ -115,6 +115,9 @@ let gameActive = false;
 let animId = null;
 let gamePaused = false, hiddenAt = 0;
 let bestFlashUntil = 0;
+let aimSpawnTimer = null;
+let chaserCooldownTimer = null;
+let seqNextTimer = null;
 let rounds = 10;
 try {
   const savedRounds = parseInt(localStorage.getItem('mg_reaction_rounds') || '10', 10);
@@ -159,14 +162,51 @@ function drawBestFlash() {
   ctx.restore();
 }
 
-// Pause: stop the rAF loop and pending sequence timer, remembering the wall
-// clock so the hidden time can be excluded from timing on resume.
+function scheduleAimSpawn(delay) {
+  if (aimSpawnTimer) clearTimeout(aimSpawnTimer);
+  aim.nextSpawnAt = performance.now() + delay;
+  aimSpawnTimer = setTimeout(() => {
+    aimSpawnTimer = null;
+    aim.nextSpawnAt = 0;
+    if (gameActive && !gamePaused && MODES[modeIdx].id === 'aim' && aim.active === false) spawnAimTarget();
+  }, delay);
+}
+
+function scheduleChaserCooldown(ms) {
+  if (chaserCooldownTimer) clearTimeout(chaserCooldownTimer);
+  chaser.active = false;
+  chaser.cooldownEnd = performance.now() + ms;
+  chaserCooldownTimer = setTimeout(() => {
+    chaserCooldownTimer = null;
+    chaser.cooldownEnd = 0;
+    if (gameActive && !gamePaused && MODES[modeIdx].id === 'chaser') {
+      chaser.active = true;
+      chaser.activeStart = performance.now();
+    }
+  }, ms);
+}
+
+function scheduleNextSequence(delay) {
+  if (seqNextTimer) clearTimeout(seqNextTimer);
+  seq.nextShowAt = performance.now() + delay;
+  seqNextTimer = setTimeout(() => {
+    seqNextTimer = null;
+    seq.nextShowAt = 0;
+    if (gameActive && !gamePaused && MODES[modeIdx].id === 'sequence') showSequence();
+  }, delay);
+}
+
+// Pause: stop the rAF loop and pending timers, remembering the wall clock so
+// hidden time is excluded from timing on resume.
 function pauseGame() {
   if (!gameActive || gamePaused) return;
   gamePaused = true;
   hiddenAt = performance.now();
   if (animId) cancelAnimationFrame(animId);
   if (seq.showTimer) { clearTimeout(seq.showTimer); seq.showTimer = null; }
+  if (seqNextTimer) { clearTimeout(seqNextTimer); seqNextTimer = null; }
+  if (aimSpawnTimer) { clearTimeout(aimSpawnTimer); aimSpawnTimer = null; }
+  if (chaserCooldownTimer) { clearTimeout(chaserCooldownTimer); chaserCooldownTimer = null; }
 }
 
 function resumeGame() {
@@ -178,6 +218,11 @@ function resumeGame() {
   if (mode === 'aim') {
     aim.startTime += hiddenMs;
     aim.targets.forEach(t => { t.born += hiddenMs; });
+    if (!aim.active && aim.nextSpawnAt) {
+      const remaining = Math.max(0, aim.nextSpawnAt - performance.now());
+      if (remaining <= 0) { aim.nextSpawnAt = 0; spawnAimTarget(); }
+      else scheduleAimSpawn(remaining);
+    }
     animId = requestAnimationFrame(loopAim);
   } else if (mode === 'sequence') {
     if (seq.showStart) seq.showStart += hiddenMs;
@@ -186,10 +231,26 @@ function resumeGame() {
       seq.showTimer = setTimeout(startSeqInput, Math.max(50, remaining));
     }
     if (seq.phase === 'input' && seq.inputStart) seq.inputStart += hiddenMs;
+    if (seq.nextShowAt) {
+      const remaining = Math.max(0, seq.nextShowAt - performance.now());
+      if (remaining <= 0) { seq.nextShowAt = 0; showSequence(); }
+      else scheduleNextSequence(remaining);
+    }
     animId = requestAnimationFrame(loopSequence);
   } else {
     chaser.runStart += hiddenMs;
-    if (chaser.active) chaser.activeStart += hiddenMs;
+    if (chaser.active) {
+      chaser.activeStart += hiddenMs;
+    } else if (chaser.cooldownEnd) {
+      const remaining = Math.max(0, chaser.cooldownEnd - performance.now());
+      if (remaining <= 0) {
+        chaser.cooldownEnd = 0;
+        chaser.active = true;
+        chaser.activeStart = performance.now();
+      } else {
+        scheduleChaserCooldown(remaining);
+      }
+    }
     animId = requestAnimationFrame(loopChaser);
   }
 }
@@ -227,13 +288,15 @@ function startMode() {
 }
 
 function startAim() {
-  aim = { targets: [], hits: 0, total: 0, times: [], startTime: 0, active: false };
+  if (aimSpawnTimer) { clearTimeout(aimSpawnTimer); aimSpawnTimer = null; }
+  aim = { targets: [], hits: 0, total: 0, times: [], startTime: 0, active: false, nextSpawnAt: 0 };
   spawnAimTarget();
   if (animId) cancelAnimationFrame(animId);
   loopAim();
 }
 
 function spawnAimTarget() {
+  aim.nextSpawnAt = 0;
   const margin = 40;
   const r = 20 + Math.random() * 15;
   aim.targets = [{ x: margin + Math.random() * (W - margin*2), y: margin + Math.random() * (H - margin*2), r, born: performance.now() }];
@@ -278,7 +341,7 @@ function aimClick(mx, my) {
   for (const t of aim.targets) {
     const d = Math.hypot(mx - t.x, my - t.y);
     if (d < t.r) {
-      const time = performance.now() - t.born;
+      const time = Math.max(0, performance.now() - t.born);
       aim.times.push(time);
       aim.hits++;
       aim.total++;
@@ -293,7 +356,7 @@ function aimClick(mx, my) {
         return;
       }
       aim.active = false;
-      setTimeout(spawnAimTarget, 400 + Math.random() * 600);
+      scheduleAimSpawn(400 + Math.random() * 600);
       return;
     }
   }
@@ -302,7 +365,9 @@ function aimClick(mx, my) {
 }
 
 function startSequence() {
-  seq = { sequence: [], playerSeq: [], step: 0, showing: false, phase: 'idle' };
+  if (seqNextTimer) { clearTimeout(seqNextTimer); seqNextTimer = null; }
+  if (seq.showTimer) { clearTimeout(seq.showTimer); seq.showTimer = null; }
+  seq = { sequence: [], playerSeq: [], step: 0, showing: false, phase: 'idle', nextShowAt: 0 };
   seq.sequence = [Math.floor(Math.random()*4)];
   if (animId) cancelAnimationFrame(animId);
   loopSequence();
@@ -352,7 +417,7 @@ function sequenceClick(mx, my) {
       setBest(time);
       sfx('clear');
       seq.sequence.push(Math.floor(Math.random()*4));
-      setTimeout(showSequence, 500);
+      scheduleNextSequence(500);
     }
   } else {
     gameActive = false;
@@ -400,11 +465,13 @@ function loopSequence() {
 }
 
 function startChaser() {
+  if (chaserCooldownTimer) { clearTimeout(chaserCooldownTimer); chaserCooldownTimer = null; }
   chaser = {
     x: 250, y: 250,
     dx: 2 + Math.random()*2, dy: 1.5 + Math.random()*2,
     hits: 0, total: 0, times: [], active: true,
     radius: 25, activeStart: performance.now(), runStart: performance.now(),
+    cooldownEnd: 0,
   };
   if (animId) cancelAnimationFrame(animId);
   loopChaser();
@@ -448,7 +515,7 @@ function chaserClick(mx, my) {
   chaser.total++;
   if (d < chaser.radius) {
     chaser.hits++;
-    const t = performance.now() - chaser.activeStart;
+    const t = Math.max(0, performance.now() - chaser.activeStart);
     chaser.times.push(t);
     const avg = chaser.times.reduce((a,b)=>a+b,0) / chaser.times.length;
     avgDisplay.textContent = Math.round(avg) + 'ms';
@@ -463,13 +530,7 @@ function chaserClick(mx, my) {
     // Speed up and shrink slightly
     chaser.dx *= 1.07; chaser.dy *= 1.07;
     chaser.radius = Math.max(12, chaser.radius - 0.8);
-    chaser.active = false;
-    setTimeout(() => {
-      if (gameActive) {
-        chaser.active = true;
-        chaser.activeStart = performance.now();
-      }
-    }, 500);
+    scheduleChaserCooldown(500);
   } else {
     sfx('move');
   }
@@ -514,7 +575,13 @@ function resetCurrent() {
   gamePaused = false;
   if (animId) cancelAnimationFrame(animId);
   if (seq.showTimer) { clearTimeout(seq.showTimer); seq.showTimer = null; }
+  if (seqNextTimer) { clearTimeout(seqNextTimer); seqNextTimer = null; }
+  if (aimSpawnTimer) { clearTimeout(aimSpawnTimer); aimSpawnTimer = null; }
+  if (chaserCooldownTimer) { clearTimeout(chaserCooldownTimer); chaserCooldownTimer = null; }
   seq.phase = 'idle';
+  seq.nextShowAt = 0;
+  if (typeof aim === 'object' && aim) aim.nextSpawnAt = 0;
+  if (typeof chaser === 'object' && chaser) chaser.cooldownEnd = 0;
   avgDisplay.textContent = '—';
   startOverlay.classList.add('active');
   startOverlay.querySelector('p').textContent = MODES[modeIdx].desc;

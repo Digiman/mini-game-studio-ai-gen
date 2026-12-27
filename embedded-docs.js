@@ -847,7 +847,7 @@ The **Rounds** button cycles 5 / 10 / 15 and applies to Aim (target count) and C
 - **Progressive Difficulty** — Chaser speeds up and shrinks as you hit it; Sequence grows by one quadrant each round
 - **Chaser Cooldown** — brief 500 ms re-arm between hits; clicks during cooldown are ignored and not counted as hits
 - **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper (hit, miss, round clear, completion, fail)
-- **Accurate Timing** — pauses while the tab is hidden and compensates timing on resume; Sequence input time starts when the sequence finishes showing
+- **Accurate Timing** — pauses while the tab is hidden and compensates timing on resume; Sequence input time starts when the sequence finishes showing; pending cooldown/spawn timers are cleared and rescheduled on resume so hidden time never produces negative times
 
 ## Controls
 
@@ -1236,7 +1236,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 - **Daily & Random Modes** — a date-seeded daily word plus unlimited random games (random avoids repeating the previous answer)
 - **On-Screen & Physical Keyboard** — tap keys or type; keyboard color-codes each letter
 - **Invalid Word Handling** — shaking row animation for non-dictionary guesses
-- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position; setting persists in \`localStorage\` (\`mg_wordle_hard\`)
+- **Hard Mode** — optional toggle enforcing revealed hints: green letters must stay in place, yellow letters must be reused and cannot be replayed in a known-wrong position. Can be changed before the first guess of a game (locked while a game is in progress); setting persists in \`localStorage\` (\`mg_wordle_hard\`)
 - **Share Result** — copy an emoji grid summary of the game to the clipboard from the result overlay
 - **Sound Effects** — Web Audio synth SFX via the inline \`sfx()\` helper
 - **Embedded Word List** — 1,100+ common 5-letter words, zero dependencies
@@ -1252,7 +1252,7 @@ A single-file HTML/JS implementation of the popular word-guessing game with neon
 | **Enter** | Submit guess |
 | **Backspace** | Delete last letter |
 | Tap keys (touch) | On-screen keyboard |
-| **Hard: On/Off** | Toggle Hard Mode |
+| **Hard: On/Off** | Toggle Hard Mode (before first guess, or start a new game) |
 | **📋 Share Result** | Copy emoji grid after a game ends |
 
 ## Scoring

@@ -38,6 +38,7 @@
     color: #888; font-size: 0.75rem; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
   }
   .mode-btn.active { color: #66ff88; border-color: #66ff88; box-shadow: 0 0 12px rgba(102,255,136,0.3); }
+  .mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .hud {
     display: flex; justify-content: space-between; align-items: center; padding: 6px 0 10px 0; font-size: 0.9rem;
@@ -394,6 +395,9 @@ function sfx(type) {
 }
 
 function updateHardBtn() {
+  const locked = gameActive && guesses.length > 0;
+  hardBtn.disabled = locked;
+  hardBtn.title = locked ? 'Start a new game to change Hard mode' : '';
   hardBtn.textContent = `Hard: ${hardMode ? 'On' : 'Off'}`;
   hardBtn.classList.toggle('active', hardMode);
   hardBtn.setAttribute('aria-pressed', hardMode ? 'true' : 'false');
@@ -579,8 +583,11 @@ function submitGuess() {
       return;
     }
   }
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  gameMsg.textContent = '';
   const result = gradeRow(word);
   guesses.push({ word, result });
+  updateHardBtn();
   sfx('clear');
   currentRow++;
   currentCol = 0;
@@ -706,6 +713,7 @@ function endGame(won) {
   lastWon = won;
   sfx(won ? 'win' : 'lose');
   shareBtn.textContent = '📋 Share Result';
+  updateHardBtn();
   resultAnswer.textContent = answer.toUpperCase();
   stats.played++;
   if (won) {
@@ -761,6 +769,7 @@ function newGame() {
   buildBoard();
   updateKeyboard();
   updateHUD();
+  updateHardBtn();
   guessDisplay.textContent = '0';
 }
 
@@ -818,6 +827,11 @@ statsBtn.addEventListener('click', openStats);
 statsCloseBtn.addEventListener('click', () => statsOverlay.classList.remove('active'));
 shareBtn.addEventListener('click', shareResult);
 hardBtn.addEventListener('click', () => {
+  if (!gameActive || guesses.length > 0) {
+    showGameMsg('Hard mode can only be changed before your first guess');
+    sfx('hit');
+    return;
+  }
   hardMode = !hardMode;
   try { localStorage.setItem('mg_wordle_hard', hardMode ? '1' : '0'); } catch (e) { /* storage unavailable */ }
   updateHardBtn();

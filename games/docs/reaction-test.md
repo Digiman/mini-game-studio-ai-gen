@@ -23,7 +23,7 @@ The **Rounds** button cycles 5 / 10 / 15 and applies to Aim (target count) and C
 - **Progressive Difficulty** — Chaser speeds up and shrinks as you hit it; Sequence grows by one quadrant each round
 - **Chaser Cooldown** — brief 500 ms re-arm between hits; clicks during cooldown are ignored and not counted as hits
 - **Sound Effects** — Web Audio synth SFX via the inline `sfx()` helper (hit, miss, round clear, completion, fail)
-- **Accurate Timing** — pauses while the tab is hidden and compensates timing on resume; Sequence input time starts when the sequence finishes showing
+- **Accurate Timing** — pauses while the tab is hidden and compensates timing on resume; Sequence input time starts when the sequence finishes showing; pending cooldown/spawn timers are cleared and rescheduled on resume so hidden time never produces negative times
 
 ## Controls
 
