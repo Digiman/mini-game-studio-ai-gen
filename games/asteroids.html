@@ -368,8 +368,11 @@ function sfx(type) {
 }
 
 // ─── High Score ─────────────────────────────────────────────────────────────
-let highScore = parseInt(localStorage.getItem('mg_asteroids_high') || localStorage.getItem('asteroid_high') || '0', 10);
-if (highScore > 0 && !localStorage.getItem('mg_asteroids_high') && localStorage.getItem('asteroid_high')) localStorage.setItem('mg_asteroids_high', String(highScore)); // migrate legacy key
+let highScore = 0;
+try {
+  highScore = parseInt(localStorage.getItem('mg_asteroids_high') || localStorage.getItem('asteroid_high') || '0', 10);
+  if (highScore > 0 && !localStorage.getItem('mg_asteroids_high') && localStorage.getItem('asteroid_high')) localStorage.setItem('mg_asteroids_high', String(highScore)); // migrate legacy key
+} catch (e) { /* storage unavailable */ }
 highDisplay.textContent = highScore;
 
 // ─── Utility ────────────────────────────────────────────────────────────────
@@ -560,7 +563,7 @@ function spawnShipExplosion(x, y) {
 }
 
 // ─── Power-ups, UFO & helpers ───────────────────────────────────────────────
-function updatePowerHUD() {
+function updatePowerHUD(silent) {
   const items = [];
   const types = [];
   if (ship && ship.shield) { items.push({ text: '🛡 Shield', color: '#66ff88' }); types.push('Shield'); }
@@ -571,7 +574,7 @@ function updatePowerHUD() {
   const typeKey = types.join(',');
   if (typeKey !== lastPowerTypes) {
     lastPowerTypes = typeKey;
-    powerAnnounce.textContent = types.length ? `Active power-ups: ${types.join(', ')}` : 'No active power-ups';
+    if (!silent) powerAnnounce.textContent = types.length ? `Active power-ups: ${types.join(', ')}` : 'No active power-ups';
   }
   const hudKey = items.map(i => i.text).join('|');
   if (hudKey === lastPowerHUD) return;
@@ -588,7 +591,10 @@ function updatePowerHUD() {
 
 function spawnPowerup(x, y, force) {
   if (!force && Math.random() > 0.11) return;
-  if (powerups.length >= 4) return;
+  if (powerups.length >= 4) {
+    if (!force) return;
+    powerups.shift(); // guaranteed drops always appear, replacing the oldest pickup
+  }
   const def = POWER_TYPES[Math.floor(Math.random() * POWER_TYPES.length)];
   powerups.push({
     x, y,
@@ -695,6 +701,8 @@ function update(dt) {
 
   // ── Ship ──
   if (ship) {
+    if (keys.left) ship.angle -= SHIP_ROTATE;
+    if (keys.right) ship.angle += SHIP_ROTATE;
     if (ship.thrusting) {
       ship.vx += Math.cos(ship.angle) * SHIP_ACCEL;
       ship.vy += Math.sin(ship.angle) * SHIP_ACCEL;
@@ -1104,7 +1112,8 @@ function gameOver() {
   gameRunning = false;
   ship = null;
   sfx('lose');
-  updatePowerHUD();
+  powerAnnounce.textContent = '';
+  updatePowerHUD(true);
 
   finalScore.textContent = score;
   highScoreDisplay.textContent = highScore;
@@ -1213,16 +1222,6 @@ document.addEventListener('keyup', (e) => {
       break;
   }
 });
-
-// Handle continuous rotation
-function processRotation() {
-  requestAnimationFrame(processRotation);
-  if (!gameRunning || gamePaused || !ship) return;
-  if (keys.left) ship.angle -= SHIP_ROTATE;
-  if (keys.right) ship.angle += SHIP_ROTATE;
-}
-// Start rotation processor (separate from game loop so it works during pause menu)
-processRotation();
 
 // Pause automatically when the tab loses focus; resume when it returns.
 document.addEventListener('visibilitychange', () => {

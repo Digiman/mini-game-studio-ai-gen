@@ -316,7 +316,6 @@ let enemies = [];
 let projectiles = [];
 let waveQueue = [];
 let spawnTimer = 0;
-let interWaveTimer = 0;
 let selectedTower = null;
 let lastTime = 0;
 let gameSpeed = 1;
@@ -545,8 +544,10 @@ function updateProjectiles(dt) {
         if (target && target.hp > 0) {
           if (p.slow) target.slowTimer = 2;
           if (p.poison) {
+            const fresh = !(target.poisonTime > 0);
             target.poisonTime = Math.max(target.poisonTime || 0, 4);
             target.poisonDps = Math.max(target.poisonDps || 0, p.poison);
+            if (fresh) target.poisonTick = 0.5;
           }
         }
       }
@@ -871,7 +872,11 @@ canvas.addEventListener('click', (e) => {
 
 // keyboard shortcuts
 document.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'f') { e.preventDefault(); cycleSpeed(); return; }
+  if (e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    if (gameRunning && !gamePaused) cycleSpeed();
+    return;
+  }
   const map = { '1':'gun', '2':'frost', '3':'sniper', '4':'cannon', '5':'poison', 's':'sell' };
   if (map[e.key.toLowerCase()]) {
     selectedTower = null;

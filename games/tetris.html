@@ -316,8 +316,11 @@ let holdType = null;
 let canHold = true;
 let bag = [];
 let score = 0;
-let highScore = parseInt(localStorage.getItem('mg_tetris_high') || localStorage.getItem('neon_tetris_high') || '0', 10);
-if (highScore > 0 && !localStorage.getItem('mg_tetris_high') && localStorage.getItem('neon_tetris_high')) localStorage.setItem('mg_tetris_high', String(highScore)); // migrate legacy key
+let highScore = 0;
+try {
+  highScore = parseInt(localStorage.getItem('mg_tetris_high') || localStorage.getItem('neon_tetris_high') || '0', 10);
+  if (highScore > 0 && !localStorage.getItem('mg_tetris_high') && localStorage.getItem('neon_tetris_high')) localStorage.setItem('mg_tetris_high', String(highScore)); // migrate legacy key
+} catch (e) { /* storage unavailable */ }
 let lines = 0;
 let level = 1;
 let gameRunning = false;
@@ -900,12 +903,15 @@ boardCanvas.addEventListener('touchmove', (e) => {
     swipe.moved = true;
   }
   let dy = t.clientY - swipe.lastY;
+  const activePiece = current;
   while (dy >= thresh * 1.2) {
+    if (current !== activePiece) break; // locked and spawned a new piece mid-gesture
     move(0, 1);
     lastDrop = performance.now();
     swipe.lastY += thresh * 1.2;
     dy -= thresh * 1.2;
     swipe.moved = true;
+    if (current !== activePiece) break;
   }
   drawBoard();
 }, { passive: false });
